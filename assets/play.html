@@ -1,0 +1,64 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;background:#000;color:#eee;font-family:sans-serif}#caja{width:100vw;height:100vh;height:100dvh}
+/* controles con la identidad de la app */
+.ejs_virtualGamepad_button{font-family:sans-serif;font-weight:800;background:#1d31a8cc!important;border:2px solid #ffffff55!important;color:#f4f2ea!important}
+.ejs_virtualGamepad_right .ejs_virtualGamepad_button,.ejs_virtualGamepad_button.b_l,.ejs_virtualGamepad_button.b_r{background:#ffc62e!important;border-color:#b88200!important;color:#161425!important}
+.ejs_virtualGamepad_button_down{filter:brightness(1.4)}
+.ejs_virtualGamepad_button.b_speed_fast,.ejs_virtualGamepad_button.b_speed_slow{font-size:13px!important}
+.ejs_dpad_bar{background:#6b6d86!important}
+#editar{position:fixed;left:6px;top:6px;z-index:9000;width:36px;height:36px;border:0;border-radius:50%;background:#0007;color:#fff;font-size:20px}
+#capa{position:fixed;inset:0;z-index:10000;touch-action:none;background:#0005}
+#capa[hidden]{display:none}
+#panel{position:absolute;left:50%;top:14%;transform:translateX(-50%);width:230px;background:#f4f2ea;color:#161425;border-radius:18px;padding:14px;text-align:center}
+#panel label{display:block;margin:10px 0;font-size:13px}#panel input{width:100%}
+#panel div{display:flex;gap:8px}#panel button{flex:1;border:0;border-radius:99px;padding:10px;font-weight:800;background:#e2dfd2;color:#161425}
+#panel [data-l]{background:#ffc62e}
+/* las cajas vacías de los controles no deben tapar la pantalla táctil */
+.ejs_virtualGamepad_top,.ejs_virtualGamepad_bottom,.ejs_virtualGamepad_right{pointer-events:none!important}
+.ejs_virtualGamepad_button{pointer-events:auto!important}
+</style>
+</head><body><div id="caja"><div id="juego"></div></div>
+<script src="db.js"></script>
+<script src="controles.js"></script>
+<script>
+// El motor borraba las partidas al cerrar la página: se desactiva su cierre automático.
+addEventListener('beforeunload',()=>{const e=window.EJS_emulator;if(e&&e.started){window.guardar();e.started=false}});
+// La pantalla actual se guarda como portada del cartucho.
+async function portada(){
+  const e=window.EJS_emulator;if(!e||!e.started)return;
+  try{
+    const png=await Promise.race([e.gameManager.screenshot(),new Promise((_,no)=>setTimeout(no,1500))]);
+    const img=await createImageBitmap(new Blob([png],{type:'image/png'}));
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);
+    await marcar({foto:c.toDataURL('image/png')});
+  }catch(x){console.warn('sin portada',x)}
+}
+async function marcar(cambios){
+  const id=new URLSearchParams(location.search).get('id'),j=await tx('readonly',s=>s.get(id));
+  if(j)await tx('readwrite',s=>s.put(Object.assign(j,cambios)));
+}
+window.salir=async()=>{
+  const e=window.EJS_emulator;
+  if(e&&e.started){await portada();window.guardar();await new Promise(ok=>e.gameManager.FS.syncfs(false,ok));e.started=false}
+  location.replace('index.html');
+};
+(async()=>{
+  const id=new URLSearchParams(location.search).get('id');
+  const j=await tx('readonly',s=>s.get(id));
+  if(!j){location.href='index.html';return}
+  await marcar({jugado:Date.now()});
+  if(j.sistema==='nds')document.body.dataset.ds=1;
+  Object.assign(window,{
+    EJS_color:'#ffc62e',EJS_backgroundColor:'#000',
+    EJS_player:'#juego',EJS_core:j.sistema==='nds'?'desmume2015':j.sistema,EJS_pathtodata:'data/',EJS_DEBUG_XX:true,
+    EJS_gameUrl:new File([j.datos],j.id),EJS_gameName:j.id.replace(/\.[^.]+$/,''),
+    EJS_language:'es-ES',EJS_startOnLoaded:true,
+    EJS_defaultOptions:{'save-state-location':'browser','save-save-interval':'30','desmume_pointer_type':'touch','desmume_screens_layout':'top/bottom'},
+    EJS_Buttons:{saveSavFiles:false,screenshot:false,screenRecord:false,netplay:false,cacheManager:false,fullscreen:false,exitEmulation:false}
+  });
+  window.EJS_onGameStart=()=>{const e=window.EJS_emulator;e.touch=true;e.toggleVirtualGamepad(true);e.menu.close();setInterval(()=>window.guardar(),15000);setTimeout(portada,20000);iniciarControles()};
+  window.guardar=()=>{try{const e=window.EJS_emulator;if(e&&e.started){e.gameManager.saveSaveFiles();e.gameManager.FS.syncfs(false,err=>err&&console.error(err))}}catch(x){console.error(x)}};
+  const s=document.createElement('script');s.src='data/loader.js';document.body.append(s);
+})();
+</script></body></html>

@@ -1,0 +1,11 @@
+Retro Portátil - licencia GPL-3.0 (ver LICENSE-EmulatorJS.txt).
+Componentes:
+- EmulatorJS 4.2.3 (GPL-3.0): https://github.com/EmulatorJS/EmulatorJS
+- Núcleo mGBA (MPL-2.0): https://github.com/mgba-emu/mgba
+- Núcleo Gambatte (GPL-2.0): https://github.com/libretro/gambatte-libretro
+- RetroArch (GPL-3.0): https://github.com/EmulatorJS/RetroArch
+Los núcleos se usan tal como se publican en npm (@emulatorjs/core-mgba y core-gambatte 4.2.3).
+La app no incluye juegos ni archivos BIOS.
+- Tipografía Bricolage Grotesque (OFL), ver LICENSE-fuente.txt
+- node-unrar-js 2.0.2 (MIT; incluye código UnRAR de RARLAB), ver LICENSE-unrar.txt
+- Núcleo DeSmuME 2015 (GPL-2.0): https://github.com/libretro/desmume2015 (@emulatorjs/core-desmume2015 4.2.3)

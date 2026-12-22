@@ -1,0 +1,15 @@
+out/
+*.apk
+*.jks
+*.keystore
+*PRIVADA*
+LEEME.txt
+*.gb
+*.gbc
+*.gba
+*.nds
+*.3ds
+*.sav
+*.srm
+*.rar
+*.zip
