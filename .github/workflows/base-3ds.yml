@@ -10,18 +10,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v4
       - name: Descargar Lemuroid
         run: |
-          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/Swordfish90/Lemuroid.git base
-          cd base && git lfs install --local && git lfs pull && git submodule foreach --recursive 'git lfs pull || true'
+          git clone https://github.com/Swordfish90/Lemuroid.git base
+          cd base && git checkout -q 3625bc121d5d79fd4b80ce930fb0f3236c9334e8
+          git submodule update --init --recursive --depth 1
+          git lfs install --local && git lfs pull && git submodule foreach --recursive 'git lfs pull || true'
           git log -1 --format='Commit base: %H %cs'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Aplicar cambios de Retro Portátil
+        run: python3 base3ds/aplicar.py base
       - name: Compilar APK
         run: cd base && ./gradlew --no-daemon :lemuroid-app:assembleFreeBundleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: base-3ds-apk
+          name: retroportatil-3ds
           path: base/lemuroid-app/build/outputs/apk/**/*.apk
