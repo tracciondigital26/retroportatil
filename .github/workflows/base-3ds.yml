@@ -1,0 +1,27 @@
+# Prueba: compila Lemuroid (GPL-3.0, incluye 3DS) como base para Retro Portátil.
+name: Base 3DS
+on:
+  push:
+    branches: [3ds]
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Descargar Lemuroid
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/Swordfish90/Lemuroid.git base
+          cd base && git lfs install --local && git lfs pull && git submodule foreach --recursive 'git lfs pull || true'
+          git log -1 --format='Commit base: %H %cs'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compilar APK
+        run: cd base && ./gradlew --no-daemon :lemuroid-app:assembleFreeBundleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-3ds-apk
+          path: base/lemuroid-app/build/outputs/apk/**/*.apk
