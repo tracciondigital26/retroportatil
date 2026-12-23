@@ -1,17 +1,17 @@
 // Acomodo de los botones táctiles y editor de tamaño/posición (se guarda por orientación).
 (function(){
-const PIEZAS={cruz:'.ejs_virtualGamepad_left',a:'.b_a',b:'.b_b',x:'.b_x',y:'.b_y',l:'.b_l',r:'.b_r',select:'.b_select',start:'.b_start',rapido:'.b_speed_fast',lento:'.b_speed_slow'};
+const PIEZAS={cruz:'.ejs_virtualGamepad_left',a:'.b_a',b:'.b_b',x:'.b_x',y:'.b_y',l:'.b_l',r:'.b_r',select:'.b_select',start:'.b_start',rapido:'.b_speed_fast',rebobinar:'.b_speed_rewind',lento:'.b_speed_slow'};
 const vertical=()=>innerHeight>=innerWidth;
 const clave=()=>'controles-'+(vertical()?'v':'h');
 function base(){
   const W=innerWidth,H=innerHeight;
   const px=vertical()?{ // botones azules en una fila, arriba de la cruz y de A/B
     cruz:[75,H-92],a:[W-42,H-112],b:[W-108,H-72],
-    rapido:[W*.14,H-198],select:[W*.38,H-198],start:[W*.62,H-198],lento:[W*.86,H-198],
+    rebobinar:[W*.5,H-240],rapido:[W*.14,H-198],select:[W*.38,H-198],start:[W*.62,H-198],lento:[W*.86,H-198],
     l:[40,H-252],r:[W-40,H-252]
   }:{ // todo en las orillas, sin tapar el juego
     l:[40,78],cruz:[68,H*.53],select:[35,H-32],lento:[94,H-32],
-    r:[W-40,78],a:[W-35,H*.43],b:[W-92,H*.6],start:[W-94,H-32],rapido:[W-35,H-32]
+    r:[W-40,78],a:[W-35,H*.43],b:[W-92,H*.6],start:[W-94,H-32],rapido:[W-35,H-32],rebobinar:[W*.5,H-24]
   };
   if(document.body.dataset.ds){ // DS: cuatro botones en rombo
     const cx=vertical()?W-78:W-72,cy=vertical()?H-92:H*.5;
@@ -36,7 +36,7 @@ function guardarPos(){try{localStorage.setItem(clave(),JSON.stringify(actual))}c
 let capa,elegido;
 function marcar(){for(const k in PIEZAS){const el=pieza(k);if(el)el.style.outline=capa&&!capa.hidden?(k===elegido?'3px solid #ffc62e':'2px dashed #ffffffaa'):''}}
 function abrir(){
-  const e=window.EJS_emulator;e.menu.close();e.gameManager.toggleMainLoop(0);
+  const e=window.EJS_emulator;e.menu.close(true);e.gameManager.toggleMainLoop(0);
   capa.hidden=false;elegido=null;capa.querySelector('input').disabled=true;marcar();
 }
 function cerrar(){capa.hidden=true;marcar();window.EJS_emulator.gameManager.toggleMainLoop(1)}

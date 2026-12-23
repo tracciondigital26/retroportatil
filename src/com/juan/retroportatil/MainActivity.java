@@ -10,6 +10,7 @@ import android.provider.DocumentsContract;
 import org.json.JSONArray;
 import java.util.ArrayList;
 import android.view.View;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.*;
 import java.io.*;
@@ -20,6 +21,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private WebView web;
     private ValueCallback<Uri[]> picker;
+    private File porGuardar;
     private volatile ArrayList<Uri> carpeta = new ArrayList<Uri>();
 
     @Override protected void onCreate(Bundle b) {
@@ -64,6 +66,20 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsAlert(WebView v, String url, String msg, final JsResult r) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Retro Portátil").setMessage(msg).setCancelable(false)
+                    .setPositiveButton("Entendido", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) { r.confirm(); } }).show();
+                return true;
+            }
+            @Override public boolean onJsConfirm(WebView v, String url, String msg, final JsResult r) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Retro Portátil").setMessage(msg).setCancelable(false)
+                    .setPositiveButton("Sí", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) { r.confirm(); } })
+                    .setNegativeButton("No", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) { r.cancel(); } }).show();
+                return true;
+            }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (picker != null) picker.onReceiveValue(null);
                 picker = cb;
@@ -78,6 +94,18 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void exportar(final String nombre, String texto, final boolean compartir) {
+                try {
+                    File dir = new File(getCacheDir(), "compartir");
+                    dir.mkdirs();
+                    final File f = new File(dir, new File(nombre).getName());
+                    OutputStream o = new FileOutputStream(f);
+                    try { o.write(texto.getBytes("UTF-8")); } finally { o.close(); }
+                    runOnUiThread(new Runnable() { public void run() { entregar(f, compartir); } });
+                } catch (IOException e) {
+                    runOnUiThread(new Runnable() { public void run() { avisar("window.entregado && entregado(false)"); } });
+                }
+            }
             @JavascriptInterface public void elegirCarpeta() {
                 runOnUiThread(new Runnable() { public void run() {
                     try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 2); }
@@ -86,6 +114,42 @@ public class MainActivity extends Activity {
             }
         }, "Android");
         web.loadUrl(HOME);
+    }
+
+    private void entregar(File f, boolean compartir) {
+        try {
+            if (compartir) {
+                Uri u = Uri.parse("content://" + getPackageName() + ".archivos/" + Uri.encode(f.getName()));
+                Intent i = new Intent(Intent.ACTION_SEND).setType("application/octet-stream")
+                    .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(ClipData.newRawUri("", u));
+                startActivity(Intent.createChooser(i, "Enviar partida"));
+            } else {
+                porGuardar = f;
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, f.getName()), 3);
+            }
+        } catch (ActivityNotFoundException e) { avisar("window.entregado && entregado(false)"); }
+    }
+
+    private void copiar(Uri destino) {
+        boolean ok = false;
+        try {
+            InputStream in = new FileInputStream(porGuardar);
+            OutputStream o = getContentResolver().openOutputStream(destino);
+            try {
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                ok = true;
+            } finally { in.close(); o.close(); }
+        } catch (Exception e) { ok = false; }
+        avisar("window.entregado && entregado(" + ok + ")");
+    }
+
+    // Los botones de un control que la página no use no deben cerrar el juego.
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (KeyEvent.isGamepadButton(code)) return true;
+        return super.onKeyDown(code, e);
     }
 
     private void avisar(String js) { web.evaluateJavascript(js, null); }
@@ -143,6 +207,10 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req, int res, Intent d) {
         if (req == 2) {
             if (res == RESULT_OK && d != null && d.getData() != null) leerCarpeta(d.getData());
+            return;
+        }
+        if (req == 3) {
+            if (res == RESULT_OK && d != null && d.getData() != null && porGuardar != null) copiar(d.getData());
             return;
         }
         if (req != 1 || picker == null) return;

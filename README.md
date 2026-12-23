@@ -6,7 +6,10 @@ Emulador para Android de Game Boy, Game Boy Color, Game Boy Advance y Nintendo D
 - Agrega juegos sueltos, en `.zip` o `.rar`, o una carpeta completa.
 - Biblioteca con carátulas de colores, texturas, foto propia o captura de la partida.
 - Controles táctiles con editor de tamaño y posición, en vertical y horizontal.
-- Guardado de partidas, estados y trucos.
+- Guardado de partidas, 4 ranuras con foto, rebobinado (Game Boy y GBA) y trucos.
+- Nota y tiempo jugado por juego.
+- Respaldo y envío de partidas (sin incluir los juegos).
+- Cinco temas de color.
 
 La app no incluye juegos ni archivos BIOS. Usa copias de juegos que sean tuyos.
 

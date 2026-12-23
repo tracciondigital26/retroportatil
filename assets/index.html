@@ -3,15 +3,14 @@
 <style>
 @font-face{font-family:B;src:url(bricolage-grotesque-latin-500-normal.woff2);font-weight:500}
 @font-face{font-family:B;src:url(bricolage-grotesque-latin-800-normal.woff2);font-weight:800}
-:root{--azul:#1d31a8;--hondo:#14227a;--hueso:#f4f2ea;--sol:#ffc62e;--tinta:#161425}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--azul);color:var(--hueso);font:500 16px/1.35 B,sans-serif;padding:28px 18px 120px}
+body{margin:0;background:var(--azul);color:var(--hueso);font:500 16px/1.35 B,sans-serif;padding:28px 18px 130px}
 main{max-width:760px;margin:0 auto}
 h1{font-size:44px;line-height:.95;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
 h2{font-size:20px;margin:30px 0 12px;font-weight:800}
-#aviso{margin:0;color:#cbd2ff}
+#aviso{margin:0;color:var(--suave)}
 input[type=search]{display:block;width:100%;margin-top:18px;border:0;border-radius:99px;background:var(--hondo);color:var(--hueso);font:inherit;padding:13px 20px}
-input[type=search]::placeholder{color:#aab3ee}
+input[type=search]::placeholder{color:var(--suave)}
 #lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 16px;align-items:end}
 .juego{position:relative;min-width:0}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -28,7 +27,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .foto img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
 .j:active .cart{transform:translateY(5px);box-shadow:inset 0 3px 0 #ffffff55,0 3px 0 var(--hondo)}
 .nom{display:block;margin-top:17px;font-weight:800;overflow-wrap:anywhere;padding-right:34px}
-.sis{display:block;font-size:13px;color:#cbd2ff}
+.sis{display:block;font-size:13px;color:var(--suave)}
 .mas{position:absolute;right:-6px;bottom:6px;width:38px;height:38px;font-size:22px;font-weight:800}
 #seguir .j{display:flex;gap:18px;align-items:center}
 #seguir .cart{width:52%;flex:none;transform:rotate(-3deg)}
@@ -37,8 +36,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #barra{position:fixed;left:18px;right:18px;bottom:20px;max-width:760px;margin:0 auto;display:flex;gap:10px}
 #barra.ocupada{opacity:.5;pointer-events:none}
 #carpeta{flex:none;background:var(--hueso);box-shadow:0 6px 0 #a9a693,0 14px 30px #0006;padding:17px 22px}
-.agregar{flex:1;text-align:center;background:var(--sol);color:var(--tinta);font-weight:800;font-size:19px;padding:17px;border-radius:99px;box-shadow:0 6px 0 #b88200,0 14px 30px #0006}
-.agregar:active{transform:translateY(4px);box-shadow:0 2px 0 #b88200}
+.agregar{flex:1;text-align:center;background:var(--sol);color:var(--tinta);font-weight:800;font-size:19px;padding:17px;border-radius:99px;box-shadow:0 6px 0 var(--sombra),0 14px 30px #0006}
+.agregar:active{transform:translateY(4px);box-shadow:0 2px 0 var(--sombra)}
 .agregar input{position:absolute;opacity:0;width:1px;height:1px}
 :focus-visible,.agregar:focus-within{outline:3px solid var(--hueso);outline-offset:3px}
 dialog{border:0;border-radius:22px;background:var(--hueso);color:var(--tinta);padding:22px;width:min(86vw,340px)}
@@ -48,6 +47,12 @@ dialog .quitar{background:#d8344a;color:#fff}
 #muestras{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}
 dialog #muestras button{margin:0;padding:0;border-radius:10px;overflow:hidden;aspect-ratio:1}
 #muestras img{width:100%;height:100%;object-fit:cover;display:block}
+.opc{margin-top:18px;background:var(--hondo);border-radius:99px;padding:10px 18px;font-weight:800}
+#temas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tema{border:3px solid;border-radius:99px;padding:8px 16px;font-weight:800}
+.fila{display:block;width:100%;text-align:left;background:var(--hondo);border-radius:14px;padding:14px 16px;margin-top:8px}
+dialog textarea{width:100%;font:inherit;border-radius:10px;padding:8px}
+#textoInfo{white-space:pre-wrap;font-size:12px;max-height:55vh;overflow:auto}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main>
@@ -55,14 +60,23 @@ dialog #muestras button{margin:0;padding:0;border-radius:10px;overflow:hidden;as
 <input type="search" id="buscar" placeholder="Buscar en tus juegos" aria-label="Buscar en tus juegos" hidden>
 <section id="seguir" hidden><h2>Sigue donde te quedaste</h2><div></div></section>
 <section><h2 id="titulo">Tus juegos</h2><div id="lista"></div></section>
-</main>
+<section id="ajustes"><h2>Ajustes</h2><div id="temas"></div>
+<button class="fila" id="respaldar">Respaldar mis partidas</button>
+<button class="fila" id="mandar">Enviar respaldo a otra app</button>
+<label class="fila">Restaurar o recibir partida<input type="file" id="restaurar" hidden></label>
+<button class="fila" id="acerca">Acerca de y licencias</button></section></main>
+<dialog id="info"><b>Retro Portátil 1.7</b><pre id="textoInfo"></pre><button id="cerrarInfo">Cerrar</button></dialog>
 <div id="barra"><label class="agregar">Agregar juegos<input id="archivo" type="file" multiple></label><button class="agregar" id="carpeta">Carpeta</button></div>
 <dialog id="hoja"><b id="cual"></b>
+<p id="tiempo"></p><textarea id="nota" rows="2" maxlength="200" placeholder="¿Dónde vas en este juego?" aria-label="Nota de tu partida"></textarea>
 <p>Carátula</p><div id="muestras"></div>
 <button id="mia">Usar mi foto</button><input type="file" accept="image/*" id="foto" hidden>
 <button id="partida">Usar captura de mi partida</button>
+<button id="enviar">Enviar mi partida</button>
 <button class="quitar" id="si">Quitar juego</button><button id="no">Cerrar</button></dialog>
 <script src="db.js"></script>
+<script src="tema.js"></script>
+<script src="respaldo.js"></script>
 <script src="data/src/compression.js"></script>
 <script src="unrar.js"></script>
 <script src="caratulas.js"></script>
@@ -77,14 +91,17 @@ function tarjeta(j,grande){
   const img=CARATULAS[j.caratula]||(j.caratula&&j.caratula.startsWith('data:')?j.caratula:j.foto);
   if(img){const i=crear('img');i.src=img;i.alt='';if(img!==j.foto)i.style.imageRendering='auto';f.append(i)}else f.textContent=limpio(j.id).slice(0,2);
   c.append(f);t.append(crear('span','nom',limpio(j.id)),crear('span','sis',nombres[tipo]));
+  
   if(grande)t.append(crear('span','ya','Jugar'));
+  b.oncontextmenu=e=>{e.preventDefault();opciones(j)};
+  if(grande){if(j.tiempo)t.append(crear('span','sis','Jugado: '+duracion(j.tiempo)));if(j.nota)t.append(crear('span','sis','«'+j.nota+'»'))}
   b.append(c,t);b.onclick=()=>location.href='play.html?id='+encodeURIComponent(j.id);
   return b;
 }
 let juegos=[];
 async function cambiar(id,caratula){
-  const j=await tx('readonly',s=>s.get(id));j.caratula=caratula;
-  await tx('readwrite',s=>s.put(j));hoja.close();pintar();
+  try{await cambiarJuego(id,{caratula});hoja.close();await pintar()}
+  catch(e){console.error(e);alert('No se pudo cambiar la carátula: '+(e&&e.name||e))}
 }
 // Recorta y reduce la foto elegida para que no pese.
 async function miniatura(f){
@@ -100,14 +117,21 @@ function opciones(j){
   mia.onclick=()=>foto.click();
   foto.onchange=async()=>{const f=foto.files[0];foto.value='';if(!f)return;try{await cambiar(j.id,await miniatura(f))}catch(e){alert('Ese archivo no es una imagen que se pueda usar.')}};
   partida.onclick=()=>cambiar(j.id,null);
-  si.onclick=async()=>{if(!confirm('¿Quitar '+limpio(j.id)+' de la biblioteca?'))return;hoja.close();await tx('readwrite',s=>s.delete(j.id));pintar()};
+  nota.value=j.nota||'';tiempo.textContent=j.tiempo?'Has jugado '+duracion(j.tiempo):'Aún sin tiempo registrado';
+  nota.onchange=()=>cambiarJuego(j.id,{nota:nota.value.trim()}).then(pintar);
+  enviar.onclick=async()=>entregar('Partida '+limpio(j.id),await crearRespaldo(j.id),true);
+  si.onclick=async()=>{
+    if(!confirm('¿Quitar '+limpio(j.id)+' de la biblioteca? Sus ranuras también se borran.'))return;hoja.close();
+    await tx('readwrite',s=>s.delete(j.id));await tx('readwrite',s=>s.delete(j.id),'roms');
+    for(let n=1;n<=4;n++)await tx('readwrite',s=>s.delete(j.id+'|'+n),'ranuras');pintar();
+  };
   hoja.showModal();
 }
 function dibujar(){
   const q=buscar.value.toLowerCase();
   const ult=juegos.filter(j=>j.jugado).sort((a,b)=>b.jugado-a.jugado)[0];
   seguir.hidden=!ult||!!q;seguir.lastElementChild.textContent='';
-  if(ult)seguir.lastElementChild.append(tarjeta(ult,true));
+  if(ult){const m=crear('button','opc','Carátula y opciones');m.onclick=()=>opciones(ult);seguir.lastElementChild.append(tarjeta(ult,true),m)}
   lista.textContent='';titulo.hidden=!juegos.length;buscar.hidden=juegos.length<7;
   for(const j of juegos.filter(j=>limpio(j.id).toLowerCase().includes(q))){
     const d=crear('div','juego'),m=crear('button','mas','⋮');m.setAttribute('aria-label','Opciones de '+limpio(j.id));
@@ -116,17 +140,26 @@ function dibujar(){
   }
 }
 async function pintar(){
-  juegos=[];
-  for(const id of await tx('readonly',s=>s.getAllKeys())){
-    const j=await tx('readonly',s=>s.get(id));
-    if(!(j.datos instanceof Blob)){j.datos=new Blob([j.datos]);await tx('readwrite',s=>s.put(j))}
-    delete j.datos;juegos.push(j);
-  }
+  juegos=await tx('readonly',s=>s.getAll());
   juegos.sort((a,b)=>limpio(a.id).localeCompare(limpio(b.id),'es'));
   aviso.textContent=juegos.length?(juegos.length===1?'1 juego en tu colección':juegos.length+' juegos en tu colección'):'Tu colección está vacía. Toca «Agregar juegos» y elige archivos .gb, .gbc, .gba, .nds, .zip o .rar de tus propios juegos.';
   dibujar();
 }
-no.onclick=()=>hoja.close();buscar.oninput=dibujar;
+no.onclick=()=>hoja.close();
+for(const [n,t] of Object.entries(TEMAS)){const b=crear('button','tema',n);b.style.background=t.azul;b.style.color=t.hueso;b.style.borderColor=t.sol;b.onclick=()=>ponerTema(n);temas.append(b)}
+const hoy=()=>new Date().toISOString().slice(0,10);
+respaldar.onclick=async()=>entregar('Partidas '+hoy(),await crearRespaldo(),false);
+mandar.onclick=async()=>entregar('Partidas '+hoy(),await crearRespaldo(),true);
+restaurar.onchange=async()=>{
+  const f=restaurar.files[0];restaurar.value='';
+  if(!f||!confirm('Las partidas del archivo reemplazarán a las que tengas de esos juegos. ¿Continuar?'))return;
+  try{const r=await restaurarRespaldo(await f.text());await pintar();
+    alert('Listo. Juegos en el archivo: '+r.juegos+(r.faltan.length?'\n\nAún no tienes: '+r.faltan.slice(0,6).join(', ')+'. Agrégalos con el mismo nombre de archivo.':''))}
+  catch(e){console.error(e);alert(e.message||'No se pudo restaurar.')}
+};
+window.entregado=ok=>alert(ok?'Respaldo guardado.':'No se pudo guardar el archivo.');
+acerca.onclick=async()=>{textoInfo.textContent=await (await fetch('AVISOS.txt')).text();info.showModal()};
+cerrarInfo.onclick=()=>info.close();buscar.oninput=dibujar;
 addEventListener('pageshow',()=>pintar());
 // Saca los archivos de un .zip o .rar con los descompresores que trae el motor.
 const motor=new EJS_COMPRESSION({
@@ -161,7 +194,15 @@ async function extraer(tipo,datos){
 let agregados=0;
 async function guardarJuego(nombre,datos){
   const antes=await tx('readonly',s=>s.get(nombre));
-  await tx('readwrite',s=>s.put(Object.assign(antes||{},{id:nombre,sistema:sistema(nombre),datos:new Blob([datos])})));
+  let partida=antes&&antes.partida;
+  if(!partida){
+    const usadas=new Set((await tx('readonly',s=>s.getAll())).map(j=>j.partida.toLowerCase()));
+    const base=nombrePartida(nombre)||'juego';partida=base;
+    for(let n=1;usadas.has(partida.toLowerCase());n++)partida=base+' ('+nombre.split('.').pop()+(n>1?' '+n:'')+')';
+  }
+  const blob=datos instanceof Blob?datos:new Blob([datos]);
+  await tx('readwrite',s=>s.put(blob,nombre),'roms');
+  await tx('readwrite',s=>s.put(Object.assign(antes||{},{id:nombre,sistema:sistema(nombre),partida,tam:blob.size})));
   agregados++;
 }
 // Abre un paquete, incluso si trae otro comprimido adentro. Devuelve cuántos juegos guardó.
@@ -182,11 +223,12 @@ async function importar(elegidos){
   for(const [i,f] of elegidos.entries()){
     aviso.textContent='Agregando '+(i+1)+' de '+elegidos.length+'…';
     try{
-      const datos=new Uint8Array(await (await f.leer()).arrayBuffer()),tipo=motor.isCompressed(datos.slice(0,10));
-      if(tipo){
-        const dentro=[],n=await abrirPaquete(f.nombre,datos,0,dentro);
+      const origen=await f.leer(),cabeza=new Uint8Array(await origen.slice(0,10).arrayBuffer());
+      if(motor.isCompressed(cabeza)){
+        if(origen.size>300e6&&!confirm(f.nombre+' es muy grande y podría cerrar la app al descomprimirlo. Conviene extraerlo antes. ¿Intentar de todos modos?'))continue;
+        const datos=new Uint8Array(await origen.arrayBuffer()),dentro=[],n=await abrirPaquete(f.nombre,datos,0,dentro);
         if(!n)malos.push(f.nombre+' (adentro no hay juegos .gb, .gbc, .gba ni .nds; trae: '+(dentro.join(', ')||'nada')+')');
-      }else if(sistema(f.nombre))await guardarJuego(f.nombre,datos);
+      }else if(sistema(f.nombre))await guardarJuego(f.nombre,origen);
       else malos.push(f.nombre+' (no es un juego ni un .zip o .rar)');
     }catch(e){console.error(e);malos.push(f.nombre+' ('+(/password/i.test(e.message||e.reason||'')?'tiene contraseña':'está dañado o no hay espacio')+')')}
   }

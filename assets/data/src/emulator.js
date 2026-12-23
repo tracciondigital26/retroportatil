@@ -1717,10 +1717,7 @@ class EmulatorJS {
 
         let timeout = null;
         let ignoreEvents = false;
-        const hide = () => {
-            if (this.paused || this.settingsMenuOpen || this.disksMenuOpen) return;
-            this.elements.menu.classList.add("ejs_menu_bar_hidden");
-        }
+        const hide = () => {} // modificado: el menú ya no se oculta solo
 
         const show = () => {
             clearTimeout(timeout);
@@ -1729,8 +1726,9 @@ class EmulatorJS {
         }
 
         this.menu = {
-            close: () => {
+            close: (force) => {
                 clearTimeout(timeout);
+                if (force !== true) return; // modificado
                 this.elements.menu.classList.add("ejs_menu_bar_hidden");
             },
             open: (force) => {
@@ -1750,56 +1748,11 @@ class EmulatorJS {
         }
 
         this.createBottomMenuBarListeners = () => {
-            const clickListener = (e) => {
-                if (e.pointerType === "touch") return;
-                if (!this.started || ignoreEvents || document.pointerLockElement === this.canvas) return;
-                if (this.isPopupOpen()) return;
-                show();
-            }
-            const mouseListener = (e) => {
-                if (!this.started || ignoreEvents || document.pointerLockElement === this.canvas) return;
-                if (this.isPopupOpen()) return;
-                const deltaX = e.movementX;
-                const deltaY = e.movementY;
-                const threshold = this.elements.menu.offsetHeight + 30;
-                const mouseY = e.clientY;
-
-                if (mouseY >= window.innerHeight - threshold) {
-                    show();
-                    return;
-                }
-                let angle = Math.atan2(deltaY, deltaX) * (180 / Math.PI);
-                if (angle < 0) angle += 360;
-                if (angle < 85 || angle > 95) return;
-                show();
-            }
-            if (this.menu.mousemoveListener) this.removeEventListener(this.menu.mousemoveListener);
-            
-            if ((this.preGetSetting("menubarBehavior") || "downward") === "downward") {
-                this.menu.mousemoveListener = this.addEventListener(this.elements.parent, "mousemove", mouseListener);
-            } else {
-                this.menu.mousemoveListener = this.addEventListener(this.elements.parent, "mousemove", clickListener);
-            }
-
-            this.addEventListener(this.elements.parent, "click", clickListener);
+            // modificado: tocar o mover sobre el juego ya no abre el menú
         }
         this.createBottomMenuBarListeners();
 
         this.elements.parent.appendChild(this.elements.menu);
-
-        let tmout;
-        this.addEventListener(this.elements.parent, "mousedown touchstart", (e) => {
-            if (this.isChild(this.elements.menu, e.target) || this.isChild(this.elements.menuToggle, e.target)) return;
-            if (!this.started || this.elements.menu.classList.contains("ejs_menu_bar_hidden") || this.isPopupOpen()) return;
-            const width = this.elements.parent.getBoundingClientRect().width;
-            if (width > 575) return;
-            clearTimeout(tmout);
-            tmout = setTimeout(() => {
-                ignoreEvents = false;
-            }, 2000)
-            ignoreEvents = true;
-            this.menu.close();
-        })
 
         let paddingSet = false;
         //Now add buttons

@@ -17,10 +17,30 @@
 /* las cajas vacías de los controles no deben tapar la pantalla táctil */
 .ejs_virtualGamepad_top,.ejs_virtualGamepad_bottom,.ejs_virtualGamepad_right{pointer-events:none!important}
 .ejs_virtualGamepad_button{pointer-events:auto!important}
+/* el menú queda arriba para no tapar los controles */
+.ejs_menu_bar{top:52px!important;bottom:auto!important;flex-wrap:wrap;height:auto!important}
+.ejs_virtualGamepad_button:not(.b_a):not(.b_b):not(.b_x):not(.b_y):not(.b_l):not(.b_r){background:var(--azul)!important}
+.ejs_virtualGamepad_right .ejs_virtualGamepad_button,.ejs_virtualGamepad_button.b_l,.ejs_virtualGamepad_button.b_r{background:var(--sol)!important;border-color:var(--sombra)!important;color:var(--tinta)!important}
+.ejs_virtualGamepad_button.b_speed_rewind{font-size:12px!important}
+#ranuras{position:fixed;left:48px;top:6px;z-index:9000;width:36px;height:36px;border:0;border-radius:50%;background:#0007;color:#fff;font-size:17px}
+#panelRanuras{position:fixed;inset:0;z-index:10000;background:#000b;display:flex;align-items:center;justify-content:center;font-family:sans-serif}
+#panelRanuras[hidden]{display:none}
+.caja{width:min(92vw,360px);max-height:94vh;overflow:auto;background:var(--hueso);color:var(--tinta);border-radius:18px;padding:14px}
+.ranura{display:flex;gap:8px;align-items:center;margin:8px 0}
+.ranura img,.vacia{width:56px;height:48px;object-fit:contain;background:#161425;color:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center}
+.ranura small{flex:1}
+.caja button{border:0;border-radius:99px;padding:9px 12px;font-weight:800;background:#e2dfd2;color:#161425}
+.caja button:disabled{opacity:.4}.caja .g{background:var(--sol);color:var(--tinta)}
+.caja textarea{width:100%;box-sizing:border-box;margin:8px 0;border-radius:10px;padding:8px;font:inherit}
+.caja .listo{width:100%}
+.toast{position:fixed;left:12px;right:12px;top:52px;z-index:9500;background:#000d;color:#fff;border-radius:12px;padding:10px 14px;text-align:center;font-family:sans-serif;pointer-events:none}
+@media(orientation:landscape){.ejs_menu_bar{left:110px!important;right:110px!important;width:auto!important;justify-content:center;background:#111d!important;border-radius:14px;z-index:9400!important}}
 </style>
 </head><body><div id="caja"><div id="juego"></div></div>
 <script src="db.js"></script>
+<script src="tema.js"></script>
 <script src="controles.js"></script>
+<script src="partida.js"></script>
 <script>
 // El motor borraba las partidas al cerrar la página: se desactiva su cierre automático.
 addEventListener('beforeunload',()=>{const e=window.EJS_emulator;if(e&&e.started){window.guardar();e.started=false}});
@@ -34,10 +54,7 @@ async function portada(){
     await marcar({foto:c.toDataURL('image/png')});
   }catch(x){console.warn('sin portada',x)}
 }
-async function marcar(cambios){
-  const id=new URLSearchParams(location.search).get('id'),j=await tx('readonly',s=>s.get(id));
-  if(j)await tx('readwrite',s=>s.put(Object.assign(j,cambios)));
-}
+const marcar=cambios=>cambiarJuego(new URLSearchParams(location.search).get('id'),cambios);
 window.salir=async()=>{
   const e=window.EJS_emulator;
   if(e&&e.started){await portada();window.guardar();await new Promise(ok=>e.gameManager.FS.syncfs(false,ok));e.started=false}
@@ -46,18 +63,19 @@ window.salir=async()=>{
 (async()=>{
   const id=new URLSearchParams(location.search).get('id');
   const j=await tx('readonly',s=>s.get(id));
-  if(!j){location.href='index.html';return}
+  const rom=j&&await tx('readonly',s=>s.get(id),'roms');
+  if(!rom){location.replace('index.html');return}
   await marcar({jugado:Date.now()});
   if(j.sistema==='nds')document.body.dataset.ds=1;
   Object.assign(window,{
     EJS_color:'#ffc62e',EJS_backgroundColor:'#000',
     EJS_player:'#juego',EJS_core:j.sistema==='nds'?'desmume2015':j.sistema,EJS_pathtodata:'data/',EJS_DEBUG_XX:true,
-    EJS_gameUrl:new File([j.datos],j.id),EJS_gameName:j.id.replace(/\.[^.]+$/,''),
+    EJS_gameUrl:new File([rom],j.id),EJS_gameName:j.partida,
     EJS_language:'es-ES',EJS_startOnLoaded:true,
-    EJS_defaultOptions:{'save-state-location':'browser','save-save-interval':'30','desmume_pointer_type':'touch','desmume_screens_layout':'top/bottom'},
+    EJS_defaultOptions:{'save-state-location':'browser','save-save-interval':'30','desmume_pointer_type':'touch','desmume_screens_layout':'top/bottom',rewindEnabled:j.sistema==='nds'?'disabled':'enabled','rewind-granularity':'6'},
     EJS_Buttons:{saveSavFiles:false,screenshot:false,screenRecord:false,netplay:false,cacheManager:false,fullscreen:false,exitEmulation:false}
   });
-  window.EJS_onGameStart=()=>{const e=window.EJS_emulator;e.touch=true;e.toggleVirtualGamepad(true);e.menu.close();setInterval(()=>window.guardar(),15000);setTimeout(portada,20000);iniciarControles()};
+  window.EJS_onGameStart=()=>{const e=window.EJS_emulator;e.touch=true;e.toggleVirtualGamepad(true);e.menu.close(true);setInterval(()=>window.guardar(),15000);setTimeout(portada,20000);iniciarControles();iniciarPartida()};
   window.guardar=()=>{try{const e=window.EJS_emulator;if(e&&e.started){e.gameManager.saveSaveFiles();e.gameManager.FS.syncfs(false,err=>err&&console.error(err))}}catch(x){console.error(x)}};
   const s=document.createElement('script');s.src='data/loader.js';document.body.append(s);
 })();
