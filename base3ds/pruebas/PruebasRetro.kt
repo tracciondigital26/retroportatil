@@ -165,24 +165,27 @@ class PruebasRetro {
     @Test
     fun abreLaAppYArrancaUnJuego() {
         val telefono = UiDevice.getInstance(instrumentacion)
-        val capturas = File(app.getExternalFilesDir(null), "capturas").apply { mkdirs() }
+        // La captura la toma el sistema, en una carpeta que luego se puede descargar.
+        telefono.executeShellCommand("mkdir -p /sdcard/Download/capturas")
+        fun captura(nombre: String) =
+            telefono.executeShellCommand("screencap -p /sdcard/Download/capturas/$nombre.png")
         app.startActivity(
             app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         listOf("Agregar juego", "Escanear carpeta", "Exportar partidas", "Importar partidas").forEach {
             assertTrue("Falta el botón $it", telefono.wait(Until.hasObject(By.text(it)), 30_000))
         }
-        telefono.takeScreenshot(File(capturas, "1-inicio.png"))
+        captura("1-inicio")
 
         agregar("suelto.gb")
         LibraryIndexScheduler.scheduleLibrarySync(app)
         val tarjeta = telefono.wait(Until.findObject(By.text("suelto")), 90_000)
-        telefono.takeScreenshot(File(capturas, "2-biblioteca.png"))
+        captura("2-biblioteca")
         assertNotNull("El juego no apareció en la biblioteca", tarjeta)
 
         tarjeta.click()
         Thread.sleep(25_000)
-        telefono.takeScreenshot(File(capturas, "3-jugando.png"))
+        captura("3-jugando")
         val proceso = telefono.executeShellCommand("pidof ${app.packageName}:game").trim()
         assertTrue("El juego se cerró", proceso.isNotEmpty())
     }

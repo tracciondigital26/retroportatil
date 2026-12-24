@@ -12,7 +12,7 @@ adb logcat -c
 adb shell am instrument -w -r $PAQUETE.test/androidx.test.runner.AndroidJUnitRunner | tee resultado.txt
 
 mkdir -p capturas
-adb pull /sdcard/Android/data/$PAQUETE/files/capturas/. capturas/
+adb pull /sdcard/Download/capturas/. capturas/
 for f in capturas/*.png; do
   [ -f "$f" ] || continue
   echo "CAPTURA-INICIO $(basename "$f" .png)"
