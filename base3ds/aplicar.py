@@ -14,41 +14,49 @@ def cambiar(ruta, antes, despues):
         sys.exit(f"No se encontró en {ruta.name}: {antes!r}")
     ruta.write_text(texto.replace(antes, despues, 1))
 
-shutil.copy(aqui / "Rar.kt", src / "storage/local/Rar.kt")
+shutil.copy(aqui / "Paquete.kt", src / "storage/local/Paquete.kt")
 
 cambiar(lib / "build.gradle.kts", "dependencies {\n",
         'dependencies {\n    implementation("me.zhanghai.android.libarchive:library:1.1.4")\n')
 
+# .rar, .7z y .zip (también con carpetas dentro). Si no traen juegos, sigue el camino original.
 parser = src / "storage/local/DocumentFileParser.kt"
-cambiar(parser, '        return if (baseStorageFile.extension == "zip") {', '''        if (Rar.esRar(baseStorageFile.name)) {
-            val juego = runCatching { Rar.buscarJuego(context, baseStorageFile.uri) }
+cambiar(parser, '''        return if (baseStorageFile.extension == "zip") {''', '''        if (Paquete.esPaquete(baseStorageFile.name)) {
+            val juego = runCatching { Paquete.analizar(context, baseStorageFile) }
                 .onFailure { Timber.e(it, "No se pudo leer ${baseStorageFile.name}") }
                 .getOrNull()
-            if (juego != null) {
-                return StorageFile(
-                    juego.nombre,
-                    juego.tam,
-                    null,
-                    null,
-                    baseStorageFile.uri,
-                    baseStorageFile.uri.path,
-                    null,
-                )
-            }
+            if (juego != null) return juego
         }
         return if (baseStorageFile.extension == "zip") {''')
 
 saf = src / "storage/local/StorageAccessFrameworkProvider.kt"
-cambiar(saf, "        return when {\n            isZipped", '''        if (Rar.esRar(originalDocument.name) && originalDocument.name != game.fileName && dataFiles.isEmpty()) {
+cambiar(saf, "        return when {\n            isZipped", '''        val nombreOriginal = originalDocument.name
+        if (Paquete.esPaquete(nombreOriginal) && nombreOriginal != game.fileName && dataFiles.isEmpty()) {
+            val dentro = game.fileName.substringAfterLast('/')
             val cacheFile = GameCacheUtils.getCacheFileForGame(SAF_CACHE_SUBFOLDER, context, game)
-            if (!cacheFile.exists()) {
-                Rar.extraer(context, originalDocument.uri, game.fileName, cacheFile)
+            val destino = java.io.File(cacheFile.parentFile, dentro)
+            if (!destino.exists()) {
+                Paquete.extraer(context, originalDocument.uri, dentro, destino)
             }
-            return RomFiles.Standard(listOf(cacheFile))
+            return RomFiles.Standard(listOf(destino))
         }
 
         return when {
             isZipped''')
+
+# Las copias a la caché pasan por un temporal: un cierre a media copia no deja el juego dañado.
+util = base / "retrograde-util/src/main/java/com/swordfish/lemuroid/common/kotlin/FileKt.kt"
+cambiar(util, '''        file.outputStream().use { outputStream ->
+            inputStream.copyTo(outputStream)
+        }''', '''        val temporal = File(file.parentFile, file.name + ".parcial")
+        try {
+            temporal.outputStream().use { outputStream ->
+                inputStream.copyTo(outputStream)
+            }
+            if (!temporal.renameTo(file)) throw java.io.IOException("No se pudo guardar ${file.name}")
+        } finally {
+            temporal.delete()
+        }''')
 
 # 3DS: menos tirones (experimental; se puede ajustar desde la app).
 sistemas = src / "library/GameSystem.kt"
@@ -81,4 +89,21 @@ for icono in (aqui / "res").glob("*.xml"):
 for textos in principal.glob("res/values*/strings.xml"):
     # Solo el texto visible: los nombres de los recursos van en minúsculas.
     textos.write_text(textos.read_text().replace("Lemuroid", "Retro Portátil"))
+# Versión que no es "depurable": va más fluida y otros no pueden leer sus datos por cable.
+cambiar(app, 'applicationIdSuffix = ".debug"', 'applicationIdSuffix = ".debug"\n            isDebuggable = false')
+# Al desinstalar, Android pregunta si se conservan los datos (partidas).
+cambiar(principal / "AndroidManifest.xml", 'android:allowBackup="true"',
+        'android:allowBackup="true"\n        android:hasFragileUserData="true"')
+
+# Pruebas en un Android simulado.
+cambiar(app, 'applicationId = "com.swordfish.lemuroid"', 'applicationId = "com.swordfish.lemuroid"\n'
+        '        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"')
+cambiar(app, "dependencies {\n", 'dependencies {\n'
+        '    androidTestImplementation("androidx.test:runner:1.5.2")\n'
+        '    androidTestImplementation("androidx.test.ext:junit:1.1.5")\n'
+        '    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.2.0")\n')
+pruebas = base / "lemuroid-app/src/androidTest"
+shutil.copytree(aqui / "pruebas/assets", pruebas / "assets")
+(pruebas / "java/retro").mkdir(parents=True)
+shutil.copy(aqui / "pruebas/PruebasRetro.kt", pruebas / "java/retro/PruebasRetro.kt")
 print("Cambios aplicados")

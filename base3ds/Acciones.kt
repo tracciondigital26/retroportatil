@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedCard
@@ -18,15 +19,18 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.lib.storage.local.ErrorJuego
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +58,7 @@ private object Tarea {
                 withContext(Dispatchers.IO) {
                     runCatching(trabajo).getOrElse {
                         Timber.e(it, "No se pudo completar")
-                        it.message ?: "No se pudo completar"
+                        explicar(it)
                     }
                 }
             ocupada = false
@@ -63,31 +67,41 @@ private object Tarea {
     }
 }
 
+private fun explicar(error: Throwable): String =
+    when {
+        error is ErrorJuego -> error.message.orEmpty()
+        error is OutOfMemoryError -> "Ese archivo es demasiado grande"
+        error.message.orEmpty().contains("ENOSPC") -> "No queda espacio en el teléfono"
+        else -> "No se pudo completar. Revisa el archivo e inténtalo de nuevo"
+    }
+
 @Composable
 fun AccionesRetro(
     sinJuegos: Boolean,
     onEscanear: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
+    var porImportar by remember { mutableStateOf<Uri?>(null) }
+    var pedirDeshacer by remember { mutableStateOf(false) }
+    // Se vuelve a consultar cada vez que termina una tarea.
+    val hayDeshacer = remember(Tarea.ocupada) { Partidas.hayDeshacer(context) }
 
     val agregar =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) {
                 Tarea.iniciar(context) {
-                    val nombre = Partidas.agregarJuego(context, uri)
-                    LibraryIndexScheduler.scheduleLibrarySync(context)
-                    "Agregado: $nombre"
+                    Partidas.agregarJuego(context, uri).also { LibraryIndexScheduler.scheduleLibrarySync(context) }
                 }
             }
         }
     val importar =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            if (uri != null) Tarea.iniciar(context) { Partidas.importar(context, uri) }
+            porImportar = uri
         }
     val exportar =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
             if (uri != null) {
-                Tarea.iniciar(context) { "Listo: ${Partidas.exportar(context, uri)} archivos de partidas guardados" }
+                Tarea.iniciar(context) { Partidas.exportar(context, uri) }
             }
         }
 
@@ -111,9 +125,52 @@ fun AccionesRetro(
                 }
                 Boton("Importar partidas", Modifier.weight(1f)) { importar.launch(arrayOf("*/*")) }
             }
+            if (hayDeshacer) {
+                TextButton(onClick = { pedirDeshacer = true }, enabled = !Tarea.ocupada, modifier = Modifier.fillMaxWidth()) {
+                    Text("Deshacer última importación", textAlign = TextAlign.Center)
+                }
+            }
             if (Tarea.ocupada) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
     }
+
+    porImportar?.let { uri ->
+        Confirmar(
+            texto =
+                "Las partidas del archivo reemplazarán a las que tengas de esos juegos. " +
+                    "Si tienes un juego abierto, ciérralo antes.",
+            aceptar = "Importar",
+            alCancelar = { porImportar = null },
+        ) {
+            porImportar = null
+            Tarea.iniciar(context) { Partidas.importar(context, uri) }
+        }
+    }
+    if (pedirDeshacer) {
+        Confirmar(
+            texto = "Tus partidas volverán a como estaban antes de importar. Se pierde lo que hayas avanzado después.",
+            aceptar = "Deshacer",
+            alCancelar = { pedirDeshacer = false },
+        ) {
+            pedirDeshacer = false
+            Tarea.iniciar(context) { Partidas.deshacer(context) }
+        }
+    }
+}
+
+@Composable
+private fun Confirmar(
+    texto: String,
+    aceptar: String,
+    alCancelar: () -> Unit,
+    alAceptar: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = alCancelar,
+        text = { Text(texto) },
+        confirmButton = { TextButton(onClick = alAceptar) { Text(aceptar) } },
+        dismissButton = { TextButton(onClick = alCancelar) { Text("Cancelar") } },
+    )
 }
 
 @Composable
