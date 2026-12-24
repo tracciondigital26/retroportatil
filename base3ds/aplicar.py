@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Aplica los cambios de Retro Portátil sobre el código de Lemuroid (GPL-3.0)."""
-import shutil, sys
+import re, shutil, sys
 from pathlib import Path
 
 base = Path(sys.argv[1])
@@ -58,4 +58,27 @@ cambiar(sistemas, 'CoreVariable("citra_use_hw_shader_cache", "disabled"),',
 
 app = base / "lemuroid-app/build.gradle.kts"
 cambiar(app, '"LemuroiDebug"', '"Retro Portátil"')
+# Una sola app: agregar un juego, escanear carpeta, y exportar o importar partidas.
+principal = base / "lemuroid-app/src/main"
+paquete = principal / "java/com/swordfish/lemuroid/app/mobile"
+shutil.copy(aqui / "Partidas.kt", paquete / "feature/home/Partidas.kt")
+shutil.copy(aqui / "Acciones.kt", paquete / "feature/home/Acciones.kt")
+shutil.copy(aqui / "Tema.kt", paquete / "shared/compose/ui/LemuroidTheme.kt")
+
+inicio = paquete / "feature/home/HomeScreen.kt"
+cambiar(inicio, "        AnimatedVisibility(state.showNoNotificationPermissionCard) {",
+        "        AccionesRetro(state.showNoGamesCard, onSetDirectoryClicked)\n"
+        "        AnimatedVisibility(state.showNoNotificationPermissionCard) {")
+cambiar(inicio, "AnimatedVisibility(state.showNoGamesCard)", "AnimatedVisibility(false)")
+
+# Colores, icono y nombre.
+for variante in ("main", "debug"):
+    colores = base / f"lemuroid-app/src/{variante}/res/values/material-colors.xml"
+    texto = re.sub(r'(name="main_color">)[^<]*', r"\g<1>#1D31A8", colores.read_text())
+    colores.write_text(re.sub(r'(name="main_color_light">)[^<]*', r"\g<1>#FFC62E", texto))
+for icono in (aqui / "res").glob("*.xml"):
+    shutil.copy(icono, principal / "res/drawable" / icono.name)
+for textos in principal.glob("res/values*/strings.xml"):
+    # Solo el texto visible: los nombres de los recursos van en minúsculas.
+    textos.write_text(textos.read_text().replace("Lemuroid", "Retro Portátil"))
 print("Cambios aplicados")

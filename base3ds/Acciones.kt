@@ -1,0 +1,136 @@
+package com.swordfish.lemuroid.app.mobile.feature.home
+
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Las tareas siguen aunque se cambie de pantalla mientras copian un juego grande. */
+private object Tarea {
+    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    var ocupada by mutableStateOf(false)
+        private set
+
+    fun iniciar(
+        context: Context,
+        trabajo: () -> String,
+    ) {
+        if (ocupada) return
+        ocupada = true
+        alcance.launch {
+            val mensaje =
+                withContext(Dispatchers.IO) {
+                    runCatching(trabajo).getOrElse {
+                        Timber.e(it, "No se pudo completar")
+                        it.message ?: "No se pudo completar"
+                    }
+                }
+            ocupada = false
+            Toast.makeText(context, mensaje, Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+@Composable
+fun AccionesRetro(
+    sinJuegos: Boolean,
+    onEscanear: () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+
+    val agregar =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) {
+                Tarea.iniciar(context) {
+                    val nombre = Partidas.agregarJuego(context, uri)
+                    LibraryIndexScheduler.scheduleLibrarySync(context)
+                    "Agregado: $nombre"
+                }
+            }
+        }
+    val importar =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) Tarea.iniciar(context) { Partidas.importar(context, uri) }
+        }
+    val exportar =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+            if (uri != null) {
+                Tarea.iniciar(context) { "Listo: ${Partidas.exportar(context, uri)} archivos de partidas guardados" }
+            }
+        }
+
+    ElevatedCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = if (sinJuegos) "Agrega tu primer juego" else "Tu colección",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Boton("Agregar juego", Modifier.weight(1f), principal = true) { agregar.launch(arrayOf("*/*")) }
+                Boton("Escanear carpeta", Modifier.weight(1f), principal = true, onClick = onEscanear)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Boton("Exportar partidas", Modifier.weight(1f)) {
+                    val fecha = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    exportar.launch("RetroPortatil-partidas-$fecha.zip")
+                }
+                Boton("Importar partidas", Modifier.weight(1f)) { importar.launch(arrayOf("*/*")) }
+            }
+            if (Tarea.ocupada) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun Boton(
+    texto: String,
+    modifier: Modifier,
+    principal: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val alto = modifier.heightIn(min = 56.dp)
+    val contenido: @Composable () -> Unit = {
+        Text(text = texto, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+    val margen = ButtonDefaults.TextButtonContentPadding
+    if (principal) {
+        Button(onClick, alto, !Tarea.ocupada, contentPadding = margen) { contenido() }
+    } else {
+        FilledTonalButton(onClick, alto, !Tarea.ocupada, contentPadding = margen) { contenido() }
+    }
+}
