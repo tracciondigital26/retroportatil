@@ -17,7 +17,7 @@ def cambiar(ruta, antes, despues):
 shutil.copy(aqui / "Rar.kt", src / "storage/local/Rar.kt")
 
 cambiar(lib / "build.gradle.kts", "dependencies {\n",
-        'dependencies {\n    implementation("me.zhanghai.android.libarchive:library:1.1.7")\n')
+        'dependencies {\n    implementation("me.zhanghai.android.libarchive:library:1.1.4")\n')
 
 parser = src / "storage/local/DocumentFileParser.kt"
 cambiar(parser, '        return if (baseStorageFile.extension == "zip") {', '''        if (Rar.esRar(baseStorageFile.name)) {
