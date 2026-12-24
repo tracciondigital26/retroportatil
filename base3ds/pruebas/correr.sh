@@ -16,7 +16,7 @@ adb pull /sdcard/Download/capturas/. capturas/
 for f in capturas/*.png; do
   [ -f "$f" ] || continue
   echo "CAPTURA-INICIO $(basename "$f" .png)"
-  convert "$f" -resize 360x -quality 55 jpg:- | base64 -w 3000
+  base64 -w 3000 "$f"
   echo "CAPTURA-FIN"
 done
 
