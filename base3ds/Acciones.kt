@@ -24,10 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.lib.storage.local.ErrorJuego
@@ -81,8 +84,15 @@ fun AccionesRetro(
     onEscanear: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
-    var porImportar by remember { mutableStateOf<Uri?>(null) }
-    var pedirDeshacer by remember { mutableStateOf(false) }
+    var porImportar by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pedirDeshacer by rememberSaveable { mutableStateOf(false) }
+
+    // Pantallas chicas: menos margen y botones más bajos; con letra grande, uno por fila.
+    val pantalla = LocalConfiguration.current
+    val compacta = pantalla.screenWidthDp < 360 || pantalla.screenHeightDp < 640
+    val unaColumna = pantalla.screenWidthDp < 340 && pantalla.fontScale > 1.15f
+    val margen = if (compacta) 8.dp else 16.dp
+    val alto = if (compacta) 48.dp else 56.dp
     // Se vuelve a consultar cada vez que termina una tarea.
     val hayDeshacer = remember(Tarea.ocupada) { Partidas.hayDeshacer(context) }
 
@@ -90,7 +100,12 @@ fun AccionesRetro(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) {
                 Tarea.iniciar(context) {
-                    Partidas.agregarJuego(context, uri).also { LibraryIndexScheduler.scheduleLibrarySync(context) }
+                    // Se escanea aunque falle a la mitad: puede haber juegos que sí se copiaron.
+                    try {
+                        Partidas.agregarJuego(context, uri)
+                    } finally {
+                        LibraryIndexScheduler.scheduleLibrarySync(context)
+                    }
                 }
             }
         }
@@ -105,25 +120,35 @@ fun AccionesRetro(
             }
         }
 
-    ElevatedCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth().padding(horizontal = margen)) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(if (compacta) 10.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compacta) 6.dp else 8.dp),
         ) {
             Text(
                 text = if (sinJuegos) "Agrega tu primer juego" else "Tu colección",
                 style = MaterialTheme.typography.titleMedium,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Boton("Agregar juego", Modifier.weight(1f), principal = true) { agregar.launch(arrayOf("*/*")) }
-                Boton("Escanear carpeta", Modifier.weight(1f), principal = true, onClick = onEscanear)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Boton("Exportar partidas", Modifier.weight(1f)) {
-                    val fecha = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                    exportar.launch("RetroPortatil-partidas-$fecha.zip")
+            val botones: List<@Composable (Modifier) -> Unit> =
+                listOf(
+                    { m -> Boton("Agregar juego", m, alto, true) { agregar.launch(arrayOf("*/*")) } },
+                    { m -> Boton("Escanear carpeta", m, alto, true, onEscanear) },
+                    { m ->
+                        Boton("Exportar partidas", m, alto) {
+                            val fecha = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                            exportar.launch("RetroPortatil-partidas-$fecha.zip")
+                        }
+                    },
+                    { m -> Boton("Importar partidas", m, alto) { importar.launch(arrayOf("*/*")) } },
+                )
+            if (unaColumna) {
+                botones.forEach { it(Modifier.fillMaxWidth()) }
+            } else {
+                botones.chunked(2).forEach { fila ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        fila.forEach { it(Modifier.weight(1f)) }
+                    }
                 }
-                Boton("Importar partidas", Modifier.weight(1f)) { importar.launch(arrayOf("*/*")) }
             }
             if (hayDeshacer) {
                 TextButton(onClick = { pedirDeshacer = true }, enabled = !Tarea.ocupada, modifier = Modifier.fillMaxWidth()) {
@@ -177,10 +202,11 @@ private fun Confirmar(
 private fun Boton(
     texto: String,
     modifier: Modifier,
+    minimo: Dp,
     principal: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val alto = modifier.heightIn(min = 56.dp)
+    val alto = modifier.heightIn(min = minimo)
     val contenido: @Composable () -> Unit = {
         Text(text = texto, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }

@@ -125,12 +125,59 @@ private fun porConsola(
 }
 ''')
 
+# Quitar juegos agregados, desde el menú de cada juego.
+shutil.copy(aqui / "Quitar.kt", paquete / "feature/main/Quitar.kt")
+menu = paquete / "feature/main/MainGameContextActions.kt"
+cambiar(menu, "    var showCustomNameDialog by remember { mutableStateOf(false) }\n",
+        "    var showCustomNameDialog by remember { mutableStateOf(false) }\n"
+        "    var confirmarQuitar by remember { mutableStateOf(false) }\n")
+cambiar(menu, '''        if (selectedGame.customCoverUri != null) {''', '''        if (Quitar.sePuede(context, selectedGame)) {
+            ContextActionEntry(
+                label = "Quitar de la biblioteca",
+                icon = Icons.Default.Clear,
+                onClick = { confirmarQuitar = true },
+            )
+        }
+
+        if (selectedGame.customCoverUri != null) {''')
+cambiar(menu, "    if (showCustomNameDialog) {", '''    if (confirmarQuitar) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmarQuitar = false },
+            text = { Text("Se borrará la copia del juego guardada en la app. Tus partidas se conservan.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmarQuitar = false
+                    Quitar.quitar(context, selectedGame)
+                    selectedGameState.value = null
+                }) { Text("Quitar") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmarQuitar = false }) { Text("Cancelar") }
+            },
+        )
+    }
+
+    if (showCustomNameDialog) {''')
+
+# Tarjetas más chicas en pantallas angostas.
+cambiar(inicio, ".widthIn(0.dp, 144.dp)",
+        ".widthIn(0.dp, if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360) 112.dp else 144.dp)")
+
+# Copia en la nube sin los juegos, e icono para Android 6 y 7.
+(principal / "res/xml").mkdir(exist_ok=True)
+for regla in ("retro_respaldo.xml", "retro_extraccion.xml"):
+    shutil.copy(aqui / "res" / regla, principal / "res/xml" / regla)
+cambiar(principal / "AndroidManifest.xml", 'android:allowBackup="true"',
+        'android:allowBackup="true"\n        android:fullBackupContent="@xml/retro_respaldo"\n'
+        '        android:dataExtractionRules="@xml/retro_extraccion"')
+shutil.copytree(aqui / "res/mipmap", principal / "res", dirs_exist_ok=True)
+
 # Colores, icono y nombre.
 for variante in ("main", "debug"):
     colores = base / f"lemuroid-app/src/{variante}/res/values/material-colors.xml"
     texto = re.sub(r'(name="main_color">)[^<]*', r"\g<1>#1D31A8", colores.read_text())
     colores.write_text(re.sub(r'(name="main_color_light">)[^<]*', r"\g<1>#FFC62E", texto))
-for icono in (aqui / "res").glob("*.xml"):
+for icono in (aqui / "res").glob("lemuroid_*.xml"):
     shutil.copy(icono, principal / "res/drawable" / icono.name)
 for textos in principal.glob("res/values*/strings.xml"):
     # Solo el texto visible: los nombres de los recursos van en minúsculas.

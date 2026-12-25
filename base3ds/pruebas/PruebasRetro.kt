@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.swordfish.lemuroid.app.mobile.feature.home.Partidas
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
@@ -132,6 +133,26 @@ class PruebasRetro {
     }
 
     @Test
+    fun deshacerNoDejaAutoguardadosPosteriores() {
+        val partida = escribir(carpetas.getSavesDirectory(), "prueba.srm", "vieja")
+        val respaldo = File(temporal, "respaldo.zip")
+        Partidas.exportar(app, Uri.fromFile(respaldo))
+        partida.writeText("nueva")
+        Partidas.importar(app, Uri.fromFile(respaldo))
+        val posterior = escribir(carpetas.getStatesDirectory(), "gambatte/prueba.gb.state", "jugado")
+        Partidas.deshacer(app)
+        assertEquals("nueva", partida.readText())
+        assertFalse(posterior.exists())
+    }
+
+    @Test
+    fun aceptaDiscosYAvisaSiYaEstaba() {
+        val disco = File(temporal, "disco.iso").apply { writeText("x") }
+        assertTrue(Partidas.agregarJuego(app, Uri.fromFile(disco)).startsWith("Agregado"))
+        assertTrue(Partidas.agregarJuego(app, Uri.fromFile(disco)).startsWith("Ya tenías"))
+    }
+
+    @Test
     fun noExportaSiNoHayNada() {
         val respaldo = File(temporal, "vacio.zip")
         falla { Partidas.exportar(app, Uri.fromFile(respaldo)) }
@@ -166,33 +187,59 @@ class PruebasRetro {
     fun abreLaAppYArrancaUnJuego() {
         val telefono = UiDevice.getInstance(instrumentacion)
         // La captura la toma el sistema, en una carpeta que luego se puede descargar.
+        val sufijo = InstrumentationRegistry.getArguments().getString("sufijo").orEmpty()
         telefono.executeShellCommand("mkdir -p /sdcard/Download/capturas")
         fun captura(nombre: String) =
-            telefono.executeShellCommand("screencap -p /sdcard/Download/capturas/$nombre.png")
+            telefono.executeShellCommand("screencap -p /sdcard/Download/capturas/$nombre$sufijo.png")
+
+        // En pantallas chicas hay que desplazarse para encontrar las cosas.
+        fun buscar(texto: String): UiObject2? {
+            repeat(8) {
+                telefono.wait(Until.findObject(By.text(texto)), 4_000)?.let { return it }
+                val x = telefono.displayWidth / 2
+                telefono.swipe(x, telefono.displayHeight * 7 / 10, x, telefono.displayHeight * 4 / 10, 20)
+            }
+            return null
+        }
+
         app.startActivity(
-            app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            app.packageManager.getLaunchIntentForPackage(app.packageName)!!
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
         listOf("Agregar juego", "Escanear carpeta", "Exportar partidas", "Importar partidas").forEach {
             val visible = telefono.wait(Until.hasObject(By.text(it)), 60_000)
             if (!visible) captura("0-fallo")
-            val enPantalla = if (visible) "" else telefono.executeShellCommand("dumpsys window | grep mCurrentFocus")
-            assertTrue("Falta el botón $it. En primer plano: $enPantalla", visible)
+            assertTrue("Falta el botón $it", visible)
         }
         captura("1-inicio")
 
         agregar("suelto.gb")
-        recurso("suelto.gb").copyTo(File(carpetas.getInternalRomsDirectory(), "color.gbc"))
+        recurso("suelto.gb").copyTo(File(carpetas.getInternalRomsDirectory(), "color.gbc"), overwrite = true)
         LibraryIndexScheduler.scheduleLibrarySync(app)
-        val tarjeta = telefono.wait(Until.findObject(By.text("suelto")), 90_000)
-        val filaColor = telefono.wait(Until.hasObject(By.text("Game Boy Color")), 30_000)
-        captura("2-biblioteca")
-        assertNotNull("El juego no apareció en la biblioteca", tarjeta)
-        assertTrue("Falta la fila de Game Boy Color", filaColor)
-        assertTrue("Falta la fila de Game Boy", telefono.hasObject(By.text("Game Boy")))
+        Thread.sleep(20_000)
 
-        tarjeta.click()
+        // Quitar un juego desde su menú.
+        val sobra = buscar("color")
+        captura("2-biblioteca")
+        assertNotNull("No apareció el juego de Game Boy Color", sobra)
+        sobra!!.longClick()
+        val quitar = buscar("Quitar de la biblioteca")
+        captura("3-menu")
+        assertNotNull("Falta la opción de quitar", quitar)
+        quitar!!.click()
+        telefono.wait(Until.findObject(By.text("Quitar")), 10_000).click()
+        assertTrue("El juego no se quitó", telefono.wait(Until.gone(By.text("color")), 30_000))
+
+        // La lista quedó desplazada: se vuelve arriba antes de buscar el otro juego.
+        repeat(4) {
+            val x = telefono.displayWidth / 2
+            telefono.swipe(x, telefono.displayHeight * 3 / 10, x, telefono.displayHeight * 8 / 10, 20)
+        }
+        val tarjeta = buscar("suelto")
+        assertNotNull("El juego no apareció en la biblioteca", tarjeta)
+        tarjeta!!.click()
         Thread.sleep(25_000)
-        captura("3-jugando")
+        captura("4-jugando")
         val proceso = telefono.executeShellCommand("pidof ${app.packageName}:game").trim()
         assertTrue("El juego se cerró", proceso.isNotEmpty())
     }

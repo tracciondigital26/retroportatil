@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los juegos no van a la copia en la nube: su límite es de 25 MB y dejarían fuera las partidas. -->
+<full-backup-content>
+    <exclude domain="external" path="roms"/>
+</full-backup-content>

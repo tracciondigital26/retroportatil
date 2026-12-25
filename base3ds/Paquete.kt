@@ -20,7 +20,8 @@ class ErrorJuego(mensaje: String) : IOException(mensaje)
 /** Lectura de juegos dentro de archivos .rar (4 y 5), .7z y .zip. */
 object Paquete {
     val EXTENSIONES =
-        setOf("gb", "gbc", "gba", "nds", "3ds", "nes", "sfc", "smc", "n64", "z64", "md", "gen", "smd", "sms", "gg")
+        setOf("gb", "gbc", "gba", "nds", "3ds", "nes", "sfc", "smc", "n64", "z64", "v64", "md", "gen", "smd", "sms", "gg",
+            "iso", "cso", "pbp", "chd", "a26", "a78", "lnx", "pce", "ngp", "ngc", "ws", "wsc", "dosz")
 
     /** Los juegos más grandes no se descomprimen al escanear: tardaría demasiado. */
     private const val MAXIMO_A_ANALIZAR = 128L * 1024 * 1024
@@ -48,6 +49,9 @@ object Paquete {
                 bloque(archivo)
             } catch (e: ArchiveException) {
                 Timber.e(e, "Archivo comprimido ilegible")
+                if (e.message.orEmpty().contains("space", ignoreCase = true)) {
+                    throw ErrorJuego("No queda espacio en el teléfono")
+                }
                 throw ErrorJuego("No se pudo descomprimir: tiene contraseña, está dañado o está dividido en partes")
             } finally {
                 Archive.readFree(archivo)

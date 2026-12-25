@@ -26,10 +26,6 @@ jobs:
         run: python3 base3ds/aplicar.py base
       - name: Compilar APK
         run: cd base && ./gradlew --no-daemon :lemuroid-app:assembleFreeBundleDebug :lemuroid-app:assembleFreeBundleDebugAndroidTest
-      - uses: actions/upload-artifact@v4
-        with:
-          name: retroportatil-3ds
-          path: base/lemuroid-app/build/outputs/apk/freeBundle/**/*.apk
       - name: Activar la virtualización
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -42,6 +38,12 @@ jobs:
           profile: pixel_5
           disk-size: 6G
           script: bash base3ds/pruebas/correr.sh
+      - name: Preparar el APK que se publica
+        run: bash base3ds/pruebas/entrega.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retroportatil-3ds
+          path: entrega/RetroPortatil.apk
   publicar:
     # Deja el APK ya probado en la rama "apk" (en partes, por el límite de 100 MB de git).
     needs: compilar

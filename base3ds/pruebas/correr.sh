@@ -11,6 +11,16 @@ adb install -g -t "$PRUEBA" || exit 1
 adb logcat -c
 adb shell am instrument -w -r $PAQUETE.test/androidx.test.runner.AndroidJUnitRunner | tee resultado.txt
 
+# Segunda vuelta: teléfono chico (320 x 569 dp) y con la letra grande.
+adb shell am force-stop $PAQUETE
+adb shell wm size 480x854
+adb shell wm density 240
+adb shell settings put system font_scale 1.3
+adb shell am instrument -w -r -e sufijo -chico -e class retro.PruebasRetro#abreLaAppYArrancaUnJuego \
+  $PAQUETE.test/androidx.test.runner.AndroidJUnitRunner | tee resultado-chico.txt
+adb shell wm size reset
+adb shell wm density reset
+
 mkdir -p capturas
 adb pull /sdcard/Download/capturas/. capturas/
 for f in capturas/*.png; do
@@ -20,7 +30,7 @@ for f in capturas/*.png; do
   echo "CAPTURA-FIN"
 done
 
-if ! grep -q '^OK (' resultado.txt; then
+if ! grep -q '^OK (' resultado.txt || ! grep -q '^OK (' resultado-chico.txt; then
   echo "--- errores del sistema ---"
   adb logcat -d | grep -E -A40 'FATAL EXCEPTION|AndroidRuntime|Fatal signal' | head -200
   exit 1

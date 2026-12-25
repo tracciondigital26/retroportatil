@@ -49,9 +49,10 @@ object Partidas {
         val (original, tam) = datosDe(context, uri)
 
         if (Paquete.esPaquete(original)) {
-            val juegos = Paquete.listar(context, uri)
+            val juegos = Paquete.listar(context, uri).distinctBy { it.nombre }
+            val repetidos = juegos.count { File(carpeta, it.nombre).exists() }
             juegos.forEach { Paquete.extraer(context, uri, it.nombre, File(carpeta, it.nombre)) }
-            if (juegos.size == 1) return "Agregado: ${juegos[0].nombre}"
+            if (juegos.size == 1) return agregado(juegos[0].nombre, repetidos > 0)
             if (juegos.size > 1) return "Agregados ${juegos.size} juegos"
             // Un .zip sin juegos reconocidos puede ser de arcade: se copia entero.
             if (extension(original) != "zip") throw ErrorJuego("$original no trae ningún juego compatible")
@@ -61,14 +62,20 @@ object Partidas {
 
         if (tam > carpeta.usableSpace) throw ErrorJuego("No queda espacio en el teléfono")
         val temporal = File(carpeta, ".copiando")
+        val repetido = File(carpeta, original).exists()
         try {
             abrir(context, uri).use { entrada -> temporal.outputStream().use { entrada.copyTo(it) } }
             if (!temporal.renameTo(File(carpeta, original))) throw ErrorJuego("No se pudo guardar el juego")
         } finally {
             temporal.delete()
         }
-        return "Agregado: $original"
+        return agregado(original, repetido)
     }
+
+    private fun agregado(
+        nombre: String,
+        repetido: Boolean,
+    ) = if (repetido) "Ya tenías $nombre: se actualizó y conserva su partida" else "Agregado: $nombre"
 
     private fun carpetas(context: Context): Map<String, File> {
         val directorios = DirectoriesManager(context)
@@ -159,8 +166,16 @@ object Partidas {
             lista.appendText("$copia\t${archivo.absolutePath}\n")
         }
 
-        fun restaurar() {
-            lista.readLines().asReversed().forEach { linea ->
+        fun restaurar(autoguardados: File) {
+            val lineas = lista.readLines()
+            val anotados = lineas.map { File(it.substringAfter('\t')) }
+            val partidas = anotados.filter { it.extension == "srm" }.map { it.nameWithoutExtension }.toSet()
+            autoguardados.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".state") && it !in anotados }
+                .filter { it.name.removeSuffix(".state").substringBeforeLast('.') in partidas }
+                .toList()
+                .forEach { it.delete() }
+            lineas.asReversed().forEach { linea ->
                 val (copia, ruta) = linea.split('\t', limit = 2)
                 val destino = File(ruta)
                 if (copia == "-") {
@@ -178,7 +193,7 @@ object Partidas {
     fun deshacer(context: Context): String {
         val anterior = Deshacer(context)
         if (!anterior.hay()) return "No hay nada que deshacer"
-        anterior.restaurar()
+        anterior.restaurar(DirectoriesManager(context).getStatesDirectory())
         return "Listo: tus partidas quedaron como antes de importar"
     }
 
