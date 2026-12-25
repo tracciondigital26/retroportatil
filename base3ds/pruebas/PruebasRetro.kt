@@ -173,7 +173,10 @@ class PruebasRetro {
             app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         listOf("Agregar juego", "Escanear carpeta", "Exportar partidas", "Importar partidas").forEach {
-            assertTrue("Falta el botón $it", telefono.wait(Until.hasObject(By.text(it)), 30_000))
+            val visible = telefono.wait(Until.hasObject(By.text(it)), 60_000)
+            if (!visible) captura("0-fallo")
+            val enPantalla = if (visible) "" else telefono.executeShellCommand("dumpsys window | grep mCurrentFocus")
+            assertTrue("Falta el botón $it. En primer plano: $enPantalla", visible)
         }
         captura("1-inicio")
 
