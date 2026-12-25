@@ -222,7 +222,9 @@ class PruebasRetro {
         val sobra = buscar("color")
         captura("2-biblioteca")
         assertNotNull("No apareció el juego de Game Boy Color", sobra)
-        sobra!!.longClick()
+        // Mantener presionado: un arrastre sin moverse dura un segundo.
+        val centro = sobra!!.visibleCenter
+        telefono.swipe(centro.x, centro.y, centro.x, centro.y, 200)
         val quitar = buscar("Quitar de la biblioteca")
         captura("3-menu")
         assertNotNull("Falta la opción de quitar", quitar)

@@ -87,10 +87,9 @@ fun AccionesRetro(
     var porImportar by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pedirDeshacer by rememberSaveable { mutableStateOf(false) }
 
-    // Pantallas chicas: menos margen y botones más bajos; con letra grande, uno por fila.
+    // Pantallas chicas: menos margen y botones más bajos, para que los juegos se vean.
     val pantalla = LocalConfiguration.current
     val compacta = pantalla.screenWidthDp < 360 || pantalla.screenHeightDp < 640
-    val unaColumna = pantalla.screenWidthDp < 340 && pantalla.fontScale > 1.15f
     val margen = if (compacta) 8.dp else 16.dp
     val alto = if (compacta) 48.dp else 56.dp
     // Se vuelve a consultar cada vez que termina una tarea.
@@ -141,13 +140,9 @@ fun AccionesRetro(
                     },
                     { m -> Boton("Importar partidas", m, alto) { importar.launch(arrayOf("*/*")) } },
                 )
-            if (unaColumna) {
-                botones.forEach { it(Modifier.fillMaxWidth()) }
-            } else {
-                botones.chunked(2).forEach { fila ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        fila.forEach { it(Modifier.weight(1f)) }
-                    }
+            botones.chunked(2).forEach { fila ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fila.forEach { it(Modifier.weight(1f)) }
                 }
             }
             if (hayDeshacer) {
