@@ -58,7 +58,6 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
-          cp "$(find . -name '*.apk' | head -1)" RetroPortatil.apk
           mkdir rama && split -b 90m -d RetroPortatil.apk rama/RetroPortatil.apk.parte
           sha256sum RetroPortatil.apk > rama/SHA256.txt
           cd rama && git init -q -b apk && git add .
