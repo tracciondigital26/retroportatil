@@ -222,10 +222,18 @@ class PruebasRetro {
         val sobra = buscar("color")
         captura("2-biblioteca")
         assertNotNull("No apareció el juego de Game Boy Color", sobra)
-        // Mantener presionado: un arrastre sin moverse dura un segundo.
-        val centro = sobra!!.visibleCenter
-        telefono.swipe(centro.x, centro.y, centro.x, centro.y, 200)
-        val quitar = buscar("Quitar de la biblioteca")
+        // Se espera a que la lista deje de deslizarse: una pulsación en movimiento solo la detiene.
+        var quitar: UiObject2? = null
+        var intentos = 0
+        while (quitar == null && intentos++ < 3) {
+            Thread.sleep(2_000)
+            val centro = telefono.findObject(By.text("color"))?.visibleCenter ?: break
+            // Mantener presionado: un arrastre sin moverse dura un segundo.
+            telefono.swipe(centro.x, centro.y, centro.x, centro.y, 200)
+            quitar = telefono.wait(Until.findObject(By.text("Quitar de la biblioteca")), 5_000)
+        }
+        // En pantallas chicas la opción puede quedar abajo, dentro del menú.
+        if (quitar == null) quitar = buscar("Quitar de la biblioteca")
         captura("3-menu")
         assertNotNull("Falta la opción de quitar", quitar)
         quitar!!.click()
