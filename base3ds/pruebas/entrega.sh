@@ -10,6 +10,11 @@ zip -q -d sinfirmar.apk 'lib/x86/*' 'lib/x86_64/*'
 "$HERRAMIENTAS/zipalign" -p -f 4 sinfirmar.apk entrega/RetroPortatil.apk
 "$HERRAMIENTAS/apksigner" sign --ks base/debug.keystore --ks-pass pass:android --key-pass pass:android entrega/RetroPortatil.apk
 # Misma firma que la versión anterior: así se instala encima sin perder partidas.
-huella() { "$HERRAMIENTAS/apksigner" verify --print-certs "$1" | grep 'SHA-256' | head -1; }
-[ "$(huella "$APP")" = "$(huella entrega/RetroPortatil.apk)" ]
+# Se compara solo la huella: el texto que la rodea cambia según la versión de apksigner.
+huella() { "$HERRAMIENTAS/apksigner" verify --print-certs "$1" | grep 'SHA-256 digest' | awk '{print $NF}' | sort -u; }
+ANTES=$(huella "$APP")
+DESPUES=$(huella entrega/RetroPortatil.apk)
+echo "Firma probada:    $ANTES"
+echo "Firma publicada:  $DESPUES"
+[ -n "$ANTES" ] && [ "$ANTES" = "$DESPUES" ]
 echo "TAMAÑO $(stat -c %s entrega/RetroPortatil.apk)"
