@@ -181,10 +181,14 @@ class PruebasRetro {
         captura("1-inicio")
 
         agregar("suelto.gb")
+        recurso("suelto.gb").copyTo(File(carpetas.getInternalRomsDirectory(), "color.gbc"))
         LibraryIndexScheduler.scheduleLibrarySync(app)
         val tarjeta = telefono.wait(Until.findObject(By.text("suelto")), 90_000)
+        val filaColor = telefono.wait(Until.hasObject(By.text("Game Boy Color")), 30_000)
         captura("2-biblioteca")
         assertNotNull("El juego no apareció en la biblioteca", tarjeta)
+        assertTrue("Falta la fila de Game Boy Color", filaColor)
+        assertTrue("Falta la fila de Game Boy", telefono.hasObject(By.text("Game Boy")))
 
         tarjeta.click()
         Thread.sleep(25_000)

@@ -42,3 +42,28 @@ jobs:
           profile: pixel_5
           disk-size: 6G
           script: bash base3ds/pruebas/correr.sh
+      - name: Preparar APK para teléfonos de 64 bits
+        run: bash base3ds/pruebas/arm64.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retroportatil-arm64
+          path: entrega/RetroPortatil.apk
+  publicar:
+    # Deja el APK ya probado en la rama "apk" (en partes, por el límite de 100 MB de git).
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: retroportatil-arm64
+      - name: Subir a la rama apk
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir rama && split -b 90m -d RetroPortatil.apk rama/RetroPortatil.apk.parte
+          sha256sum RetroPortatil.apk > rama/SHA256.txt
+          cd rama && git init -q -b apk && git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APK de ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" apk

@@ -79,6 +79,52 @@ cambiar(inicio, "        AnimatedVisibility(state.showNoNotificationPermissionCa
         "        AnimatedVisibility(state.showNoNotificationPermissionCard) {")
 cambiar(inicio, "AnimatedVisibility(state.showNoGamesCard)", "AnimatedVisibility(false)")
 
+# El inicio muestra una fila por consola.
+dao = src / "library/db/dao/GameDao.kt"
+cambiar(dao, '''    @Query("SELECT * FROM games WHERE systemId = :systemId''',
+        '''    @Query("SELECT * FROM games ORDER BY COALESCE(customName, title) ASC")
+    fun observarTodos(): Flow<List<Game>>
+
+    @Query("SELECT * FROM games WHERE systemId = :systemId''')
+modelo = paquete / "feature/home/HomeViewModel.kt"
+cambiar(modelo, "    fun getViewStates(): Flow<UIState> {",
+        "    val todos: Flow<List<Game>> = retrogradeDb.gameDao().observarTodos()\n\n"
+        "    fun getViewStates(): Flow<UIState> {")
+cambiar(inicio, "    HomeScreen(\n        modifier,\n        state.value,",
+        "    val todos = viewModel.todos.collectAsState(emptyList())\n"
+        "    HomeScreen(\n        modifier,\n        state.value,\n        todos.value,")
+cambiar(inicio, "    state: HomeViewModel.UIState,\n    onGameClicked",
+        "    state: HomeViewModel.UIState,\n    todos: List<Game>,\n    onGameClicked")
+cambiar(inicio, '''        HomeRow(
+            stringResource(id = R.string.discover),
+            state.discoveryGames,
+            onGameClicked,
+            onGameLongClick,
+        )''', '''        porConsola(todos).forEach { (sistema, juegos) ->
+            androidx.compose.runtime.key(sistema.id) {
+                HomeRow(
+                    stringResource(id = sistema.titleResId),
+                    juegos,
+                    onGameClicked,
+                    onGameLongClick,
+                )
+            }
+        }''')
+inicio.write_text(inicio.read_text() + '''
+/** Primero las consolas portátiles, en orden de salida; después las demás. */
+private fun porConsola(
+    juegos: List<Game>,
+): List<Pair<com.swordfish.lemuroid.lib.library.GameSystem, List<Game>>> {
+    val primero = listOf("gb", "gbc", "gba", "nds", "3ds")
+    return juegos
+        .groupBy { com.swordfish.lemuroid.lib.library.GameSystem.findById(it.systemId) }
+        .toList()
+        .sortedBy { (sistema, _) ->
+            primero.indexOf(sistema.id.dbname).takeIf { it >= 0 } ?: (primero.size + sistema.id.ordinal)
+        }
+}
+''')
+
 # Colores, icono y nombre.
 for variante in ("main", "debug"):
     colores = base / f"lemuroid-app/src/{variante}/res/values/material-colors.xml"
