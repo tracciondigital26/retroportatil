@@ -186,7 +186,12 @@ class PruebasRetro {
     @Test
     fun preparaLaAppParaCompartir() {
         val uri = Compartir.preparar(app)
-        val bytes = app.contentResolver.openInputStream(uri)!!.use { it.readBytes().size.toLong() }
+        // Por partes: el APK no cabe entero en la memoria.
+        val bytes =
+            app.contentResolver.openInputStream(uri)!!.use { entrada ->
+                val bloque = ByteArray(1 shl 16)
+                generateSequence { entrada.read(bloque).takeIf { it >= 0 } }.sumOf { it.toLong() }
+            }
         assertEquals(File(app.applicationInfo.sourceDir).length(), bytes)
     }
 
