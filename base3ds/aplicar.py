@@ -218,7 +218,7 @@ cambiar(principal / "AndroidManifest.xml", 'android:allowBackup="true"',
         'android:allowBackup="true"\n        android:hasFragileUserData="true"')
 
 # Pruebas en un Android simulado.
-cambiar(app, 'applicationId = "com.swordfish.lemuroid"', 'applicationId = "com.swordfish.lemuroid"\n'
+cambiar(app, 'applicationId = "app.retroportatil"', 'applicationId = "app.retroportatil"\n'
         '        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"')
 cambiar(app, "dependencies {\n", 'dependencies {\n'
         '    androidTestImplementation("androidx.test:runner:1.5.2")\n'
