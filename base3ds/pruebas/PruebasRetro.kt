@@ -11,6 +11,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.swordfish.lemuroid.app.mobile.feature.home.Aviso
 import com.swordfish.lemuroid.app.mobile.feature.home.Compartir
 import com.swordfish.lemuroid.app.mobile.feature.home.Partidas
 import com.swordfish.lemuroid.app.mobile.feature.home.Respaldo
@@ -23,6 +24,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -193,6 +195,18 @@ class PruebasRetro {
                 generateSequence { entrada.read(bloque).takeIf { it >= 0 } }.sumOf { it.toLong() }
             }
         assertEquals(File(app.applicationInfo.sourceDir).length(), bytes)
+    }
+
+    @Test
+    fun avisaSoloDeVersionesNuevasDelProyecto() {
+        fun aviso(
+            codigo: Int,
+            enlace: String = "https://github.com/tracciondigital26/retroportatil/releases",
+        ) = """{"codigo":$codigo,"nombre":"9.9","enlace":"$enlace"}"""
+        assertEquals("9.9", Aviso.interpretar(aviso(2), 1)?.nombre)
+        assertNull(Aviso.interpretar(aviso(1), 1))
+        assertNull(Aviso.interpretar(aviso(2, "https://otro-sitio.example/app.apk"), 1))
+        assertNull(Aviso.interpretar("<html>error</html>", 1))
     }
 
     @Test

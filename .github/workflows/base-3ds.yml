@@ -42,24 +42,31 @@ jobs:
         run: bash base3ds/pruebas/entrega.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: retroportatil-3ds
+          name: prueba-con-llave-publica
           path: entrega/RetroPortatil.apk
-  publicar:
-    # Deja el APK ya probado en la rama "apk" (en partes, por el límite de 100 MB de git).
+  firmar:
+    # Trabajo aparte: la llave privada nunca coincide con las herramientas de compilar y probar.
     needs: compilar
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: retroportatil-3ds
-      - name: Subir a la rama apk
+          name: prueba-con-llave-publica
+      - name: Firmar con la llave privada
+        id: firma
         env:
-          TOKEN: ${{ github.token }}
+          LLAVE_BASE64: ${{ secrets.LLAVE_BASE64 }}
+          LLAVE_CLAVE: ${{ secrets.LLAVE_CLAVE }}
         run: |
-          mkdir rama && split -b 90m -d RetroPortatil.apk rama/RetroPortatil.apk.parte
-          sha256sum RetroPortatil.apk > rama/SHA256.txt
-          cd rama && git init -q -b apk && git add .
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APK de ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" apk
+          if [ -z "$LLAVE_BASE64" ] || [ -z "$LLAVE_CLAVE" ]; then
+            echo "::warning::Faltan los secretos LLAVE_BASE64 y LLAVE_CLAVE: no hay APK para compartir."
+          else
+            bash base3ds/pruebas/firmar.sh
+            echo "lista=si" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.firma.outputs.lista == 'si'
+        with:
+          name: RetroPortatil
+          path: firmado/RetroPortatil.apk

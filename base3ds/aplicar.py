@@ -193,6 +193,14 @@ cambiar(principal / "AndroidManifest.xml", 'android:isGame="true"', 'android:isG
 selector = base / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/settings/StorageFrameworkPickerLauncher.kt"
 cambiar(selector, ".filter { it.isReadPermission }", ".filter { it.isReadPermission && !it.isWritePermission }")
 
+# Identidad propia: se instala junto a las pruebas anteriores, sin borrar sus partidas.
+codigo = int((aqui / "version.txt").read_text())
+cambiar(app, "versionCode = 252", f"versionCode = {252 + codigo}")
+cambiar(app, 'versionName = "1.17.0"', f'versionName = "2.{codigo}"')
+cambiar(app, 'applicationId = "com.swordfish.lemuroid"', 'applicationId = "app.retroportatil"')
+cambiar(app, 'versionNameSuffix = "-DEBUG"', "")
+shutil.copy(aqui / "Aviso.kt", paquete / "feature/home/Aviso.kt")
+
 # Colores, icono y nombre.
 for variante in ("main", "debug"):
     colores = base / f"lemuroid-app/src/{variante}/res/values/material-colors.xml"
@@ -204,7 +212,7 @@ for textos in principal.glob("res/values*/strings.xml"):
     # Solo el texto visible: los nombres de los recursos van en minúsculas.
     textos.write_text(textos.read_text().replace("Lemuroid", "Retro Portátil"))
 # Versión que no es "depurable": va más fluida y otros no pueden leer sus datos por cable.
-cambiar(app, 'applicationIdSuffix = ".debug"', 'applicationIdSuffix = ".debug"\n            isDebuggable = false')
+cambiar(app, 'applicationIdSuffix = ".debug"', 'isDebuggable = false')
 # Al desinstalar, Android pregunta si se conservan los datos (partidas).
 cambiar(principal / "AndroidManifest.xml", 'android:allowBackup="true"',
         'android:allowBackup="true"\n        android:hasFragileUserData="true"')

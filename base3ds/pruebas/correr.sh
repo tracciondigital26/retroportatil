@@ -1,7 +1,7 @@
 #!/bin/bash
 # Se ejecuta con el Android simulado ya encendido.
 set -u
-PAQUETE=com.swordfish.lemuroid.debug
+PAQUETE=app.retroportatil
 SALIDAS=base/lemuroid-app/build/outputs/apk
 find "$SALIDAS" -name '*.apk' -exec ls -l {} \;
 APP=$(find "$SALIDAS/freeBundle/debug" -name '*.apk' | head -1)

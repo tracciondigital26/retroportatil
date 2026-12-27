@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.home
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -124,6 +126,9 @@ fun AccionesRetro(
         propietario.lifecycle.addObserver(observador)
         onDispose { propietario.lifecycle.removeObserver(observador) }
     }
+    val nueva by produceState<Aviso.Version?>(null) {
+        value = withContext(Dispatchers.IO) { Aviso.consultar(context) }
+    }
     var porImportar by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pedirDeshacer by rememberSaveable { mutableStateOf(false) }
 
@@ -183,6 +188,12 @@ fun AccionesRetro(
             botones.chunked(2).forEach { fila ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     fila.forEach { it(Modifier.weight(1f)) }
+                }
+            }
+            nueva?.let { version ->
+                Enlace("Hay una versión nueva (${version.nombre}). Descargar", Modifier.fillMaxWidth()) {
+                    val abrir = Intent(Intent.ACTION_VIEW, Uri.parse(version.enlace))
+                    runCatching { context.startActivity(abrir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
