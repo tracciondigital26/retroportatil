@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,6 +90,40 @@ fun AccionesRetro(
     onEscanear: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
+    var respaldoActivo by remember { mutableStateOf(Respaldo.activado(context)) }
+    var avisoRespaldo by remember { mutableStateOf(false) }
+    var verRespaldo by rememberSaveable { mutableStateOf(false) }
+    val elegirCarpeta =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+            if (uri != null) {
+                Tarea.iniciar(context) {
+                    Respaldo.activar(context, uri).also {
+                        respaldoActivo = true
+                        avisoRespaldo = false
+                    }
+                }
+            }
+        }
+
+    // Al volver al inicio (por ejemplo, al cerrar un juego) se copian las partidas que cambiaron.
+    val propietario = LocalLifecycleOwner.current
+    val alcance = rememberCoroutineScope()
+    DisposableEffect(propietario) {
+        val observador =
+            LifecycleEventObserver { _, evento ->
+                if (evento == Lifecycle.Event.ON_RESUME) {
+                    alcance.launch {
+                        // Margen para que el juego termine de guardar.
+                        delay(3_000)
+                        val resultado = withContext(Dispatchers.IO) { runCatching { Respaldo.respaldar(context) } }
+                        resultado.onFailure { Timber.e(it, "No se pudo respaldar") }
+                        avisoRespaldo = resultado.isFailure
+                    }
+                }
+            }
+        propietario.lifecycle.addObserver(observador)
+        onDispose { propietario.lifecycle.removeObserver(observador) }
+    }
     var porImportar by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pedirDeshacer by rememberSaveable { mutableStateOf(false) }
 
@@ -145,6 +185,24 @@ fun AccionesRetro(
                     fila.forEach { it(Modifier.weight(1f)) }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Enlace("Respaldo automático", Modifier.weight(1f)) {
+                    if (respaldoActivo) verRespaldo = true else elegirCarpeta.launch(null)
+                }
+                Enlace("Compartir app", Modifier.weight(1f)) {
+                    Tarea.iniciar(context) {
+                        Compartir.abrirMenu(context, Compartir.preparar(context))
+                        "Elige cómo enviarla"
+                    }
+                }
+            }
+            if (avisoRespaldo) {
+                Text(
+                    "No se pudo guardar el respaldo. Toca Respaldo automático y elige la carpeta otra vez.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             if (hayDeshacer) {
                 TextButton(onClick = { pedirDeshacer = true }, enabled = !Tarea.ocupada, modifier = Modifier.fillMaxWidth()) {
                     Text("Deshacer última importación", textAlign = TextAlign.Center)
@@ -154,6 +212,32 @@ fun AccionesRetro(
         }
     }
 
+    if (verRespaldo) {
+        AlertDialog(
+            onDismissRequest = { verRespaldo = false },
+            text = {
+                val ultimo = Respaldo.ultimo(context) ?: "todavía ninguna"
+                Text(
+                    "Respaldo automático activado. Última copia: $ultimo. " +
+                        "Para recuperarlo usa Importar partidas.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    verRespaldo = false
+                    elegirCarpeta.launch(null)
+                }) { Text("Cambiar carpeta") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    verRespaldo = false
+                    respaldoActivo = false
+                    avisoRespaldo = false
+                    Tarea.iniciar(context) { Respaldo.desactivar(context) }
+                }) { Text("Desactivar") }
+            },
+        )
+    }
     porImportar?.let { uri ->
         Confirmar(
             texto =
@@ -191,6 +275,17 @@ private fun Confirmar(
         confirmButton = { TextButton(onClick = alAceptar) { Text(aceptar) } },
         dismissButton = { TextButton(onClick = alCancelar) { Text("Cancelar") } },
     )
+}
+
+@Composable
+private fun Enlace(
+    texto: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick, modifier = modifier, enabled = !Tarea.ocupada) {
+        Text(texto, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
 }
 
 @Composable

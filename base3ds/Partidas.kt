@@ -86,6 +86,7 @@ object Partidas {
         )
     }
 
+    @Synchronized
     fun exportar(
         context: Context,
         destino: Uri,
@@ -115,6 +116,7 @@ object Partidas {
         return "Listo: $total archivos de partidas guardados"
     }
 
+    @Synchronized
     fun importar(
         context: Context,
         origen: Uri,
@@ -190,6 +192,7 @@ object Partidas {
 
     fun hayDeshacer(context: Context) = Deshacer(context).hay()
 
+    @Synchronized
     fun deshacer(context: Context): String {
         val anterior = Deshacer(context)
         if (!anterior.hay()) return "No hay nada que deshacer"

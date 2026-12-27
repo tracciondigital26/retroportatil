@@ -5,7 +5,8 @@ Emulador para Android 6 o superior, basado en [Lemuroid](https://github.com/Swor
 ## Funciones
 - Agregar un juego (también dentro de `.rar`, `.7z` o `.zip`) o escanear una carpeta.
 - Juegos separados por consola.
-- Exportar, importar y deshacer partidas. Lee los respaldos `.retro` de la versión 1.7.
+- Exportar, importar y deshacer partidas; respaldo automático en una carpeta.
+- Compartir la app desde el propio teléfono. Lee los respaldos `.retro` de la versión 1.7.
 
 La app no incluye juegos ni archivos BIOS. Usa copias de juegos que sean tuyos.
 

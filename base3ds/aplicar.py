@@ -172,6 +172,27 @@ cambiar(principal / "AndroidManifest.xml", 'android:allowBackup="true"',
         '        android:dataExtractionRules="@xml/retro_extraccion"')
 shutil.copytree(aqui / "res/mipmap", principal / "res", dirs_exist_ok=True)
 
+# Respaldo automático y compartir la app.
+for nombre in ("Respaldo.kt", "Compartir.kt"):
+    shutil.copy(aqui / nombre, paquete / "feature/home" / nombre)
+shutil.copy(aqui / "res/retro_compartir.xml", principal / "res/xml/retro_compartir.xml")
+cambiar(principal / "AndroidManifest.xml", "    </application>",
+        '''        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.compartir"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/retro_compartir" />
+        </provider>
+    </application>''')
+# Para que el teléfono la trate como juego (modos de rendimiento del fabricante).
+cambiar(principal / "AndroidManifest.xml", 'android:isGame="true"', 'android:isGame="true"\n        android:appCategory="game"')
+# Elegir la carpeta de juegos no debe quitar el permiso de la carpeta de respaldo (lectura y escritura).
+selector = base / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/settings/StorageFrameworkPickerLauncher.kt"
+cambiar(selector, ".filter { it.isReadPermission }", ".filter { it.isReadPermission && !it.isWritePermission }")
+
 # Colores, icono y nombre.
 for variante in ("main", "debug"):
     colores = base / f"lemuroid-app/src/{variante}/res/values/material-colors.xml"

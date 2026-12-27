@@ -4,13 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
+import androidx.documentfile.provider.DocumentFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.swordfish.lemuroid.app.mobile.feature.home.Compartir
 import com.swordfish.lemuroid.app.mobile.feature.home.Partidas
+import com.swordfish.lemuroid.app.mobile.feature.home.Respaldo
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
@@ -153,6 +156,41 @@ class PruebasRetro {
     }
 
     @Test
+    fun respaldoAutomaticoGuardaSoloCambiosYConservaCinco() {
+        app.getSharedPreferences("retro_respaldo", Context.MODE_PRIVATE).edit().clear().commit()
+        val destino = File(temporal, "copias").apply { mkdirs() }
+        val carpeta = DocumentFile.fromFile(destino)
+        fun copias() = destino.list().orEmpty().filter { it.startsWith("RetroPortatil-auto-") }.sorted()
+
+        assertFalse("sin partidas no se crea nada", Respaldo.respaldarEn(app, carpeta))
+        assertEquals(emptyList<String>(), copias())
+
+        val antiguas = (1..6).map { "RetroPortatil-auto-2020-01-0$it.zip" }
+        antiguas.forEach { File(destino, it).writeText("antigua") }
+        File(destino, "otra-cosa.zip").writeText("no se toca")
+        val partida = escribir(carpetas.getSavesDirectory(), "prueba.srm", "uno")
+        assertTrue(Respaldo.respaldarEn(app, carpeta))
+        assertEquals(5, copias().size)
+        assertTrue(File(destino, "otra-cosa.zip").exists())
+        assertFalse("sin cambios no se repite", Respaldo.respaldarEn(app, carpeta))
+
+        partida.writeText("dos, más larga")
+        assertTrue(Respaldo.respaldarEn(app, carpeta))
+        assertEquals("el mismo día se reemplaza", 5, copias().size)
+        ZipFile(File(destino, copias().last())).use { zip ->
+            val guardada = zip.getInputStream(zip.getEntry("saves/prueba.srm")).readBytes().toString(Charsets.UTF_8)
+            assertEquals("dos, más larga", guardada)
+        }
+    }
+
+    @Test
+    fun preparaLaAppParaCompartir() {
+        val uri = Compartir.preparar(app)
+        val bytes = app.contentResolver.openInputStream(uri)!!.use { it.readBytes().size.toLong() }
+        assertEquals(File(app.applicationInfo.sourceDir).length(), bytes)
+    }
+
+    @Test
     fun noExportaSiNoHayNada() {
         val respaldo = File(temporal, "vacio.zip")
         falla { Partidas.exportar(app, Uri.fromFile(respaldo)) }
@@ -212,6 +250,8 @@ class PruebasRetro {
             assertTrue("Falta el botón $it", visible)
         }
         captura("1-inicio")
+        listOf("Respaldo automático", "Compartir app").forEach { assertNotNull("Falta $it", buscar(it)) }
+        captura("1b-extras")
 
         agregar("suelto.gb")
         recurso("suelto.gb").copyTo(File(carpetas.getInternalRomsDirectory(), "color.gbc"), overwrite = true)
